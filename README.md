@@ -19,7 +19,7 @@
 
 ## Install
 
-Open a signed-in Codex Desktop chat and confirm that your CLI supports `codex queue --help`. Install the latest prebuilt release:
+Open a signed-in Codex Desktop chat and confirm that your CLI supports `codex queue --help`. Run the installer:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/JamesWeatherhead/neon-astra/main/install.sh | sh
@@ -31,7 +31,7 @@ Or build from source with the Xcode Command Line Tools:
 git clone https://github.com/JamesWeatherhead/neon-astra && cd neon-astra && ./install.sh --from-source
 ```
 
-The installer places the binary in `~/.local/bin`. Add that directory to your shell’s `PATH` if needed.
+The installer places `astra-bridge` and `claude-bridge` in `~/.local/bin`. It uses a prebuilt binary when the release includes one for your Mac and compiles any missing bridge with the Xcode Command Line Tools. Add `~/.local/bin` to your shell’s `PATH` if needed.
 
 <p align="center"><img src="./assets/install-terminal.svg" width="92%" alt="Terminal installing the prebuilt arm64 binary and reporting the active chat."></p>
 

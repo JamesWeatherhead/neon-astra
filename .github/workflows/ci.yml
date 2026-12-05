@@ -29,8 +29,11 @@ jobs:
               print(asset)
           PY
 
-      - name: Compile Swift with warnings as errors
+      - name: Compile Astra with warnings as errors
         run: swiftc -O -warnings-as-errors src/astra_bridge.swift -o "$RUNNER_TEMP/astra-bridge"
+
+      - name: Compile Claude with warnings as errors
+        run: swiftc -O -warnings-as-errors src/claude_bridge.swift -o "$RUNNER_TEMP/claude-bridge"
 
       - name: Run five benchmark trials
         run: ASTRA_BRIDGE_BIN="$RUNNER_TEMP/astra-bridge" ./scripts/bench.sh 5
