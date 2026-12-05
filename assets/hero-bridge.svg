@@ -16,6 +16,10 @@
     <filter id="pill-shadow" x="-10%" y="-50%" width="120%" height="220%" color-interpolation-filters="sRGB">
       <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#010409" flood-opacity=".34"/>
     </filter>
+    <g id="composer-mic" fill="none" stroke-width="1.4" stroke-linecap="round">
+      <rect x="-2" y="-6" width="4" height="8" rx="2"/>
+      <path d="M-5 0a5 5 0 0 0 10 0M0 5v2"/>
+    </g>
   </defs>
   <rect x="22" y="44" width="452" height="286" rx="13" fill="#161b22" stroke="#30363d" stroke-width="1" filter="url(#elevation)" />
   <rect x="23" y="45" width="450" height="37" rx="12" fill="#1c2128" stroke="none" />
@@ -35,10 +39,21 @@
   <rect x="144" y="143" width="302" height="76" rx="11" fill="#242c35" stroke="none" />
   <text class="mono" x="157" y="171" font-size="16" fill="#81ddc5" text-anchor="start" font-weight="400">$ astra-bridge send</text>
   <text class="mono" x="157" y="197" font-size="16" fill="#ececea" text-anchor="start" font-weight="400">"Review the parser."</text>
-  <rect x="142" y="256" width="312" height="52" rx="15" fill="#212830" stroke="#394451" />
-  <text class="ui" x="157" y="288" font-size="15" fill="#f0f0ef" text-anchor="start" font-weight="400">Gemini 4 Neon Medium</text>
-  <circle cx="430" cy="282" r="12" fill="#236be5" />
-  <path d="M430 288v-12m-5 5 5-5 5 5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <g transform="translate(138 246)">
+    <rect width="322" height="67" rx="15" fill="#101013" stroke="#242428"/>
+    <rect x="3" y="3" width="316" height="61" rx="13" fill="#15151b" stroke="#2c2c32"/>
+    <path d="M14 46h9m-4.5-4.5v9" stroke="#b7b7c1" stroke-width="1.4"/>
+    <text class="ui" x="30" y="50" font-size="12" fill="#f2f2f5">Gemini 4 Neon <tspan fill="#9898a3">Medium</tspan></text>
+    <g stroke="#b7b7c1" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m159 44 3 3 3-3"/>
+      <path d="m207 40 4.5 1.8v3.5q0 3.7-4.5 6-4.5-2.3-4.5-6v-3.5zM207 43.5v2.5m0 2v.1"/>
+      <path d="m249 44 3 3 3-3"/>
+    </g>
+    <text class="ui" x="217" y="50" font-size="12" fill="#c4c4cf">Turbo</text>
+    <use href="#composer-mic" transform="translate(274 46)" stroke="#b7b7c1"/>
+    <circle cx="301" cy="46" r="12" fill="#3072e5" stroke="#4c86e8"/>
+    <path d="M296 46h10m-4-4 4 4-4 4" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
   <rect x="726" y="44" width="452" height="286" rx="13" fill="#161b22" stroke="#30363d" stroke-width="1" filter="url(#elevation)" />
   <rect x="727" y="45" width="450" height="37" rx="12" fill="#1c2128" stroke="none" />
   <rect x="727" y="68" width="450" height="14" rx="0" fill="#1c2128" stroke="none" />
@@ -53,10 +68,15 @@
   <circle cx="957" cy="132" r="5" fill="#81ddc5" class="active" />
   <text class="ui" x="957" y="174" font-size="23" fill="#f0f0ef" text-anchor="middle" font-weight="550">Reviewing the parser</text>
   <text class="ui" x="957" y="203" font-size="15" fill="#b1b3b9" text-anchor="middle" font-weight="400">Working in the background</text>
-  <rect x="785" y="247" width="371" height="61" rx="13" fill="#212830" stroke="#394451" />
-  <text class="ui" x="799" y="269" font-size="12" fill="#b1b3b9" text-anchor="start" font-weight="400">This computer</text>
-  <text class="ui" x="799" y="292" font-size="15" fill="#f0f0ef" text-anchor="start" font-weight="400">GPT-6.2 Astra Medium</text>
-  <text class="ui" x="1140" y="292" font-size="14" fill="#edb583" text-anchor="end" font-weight="400">Full access</text>
+  <g transform="translate(781 246)">
+    <rect width="380" height="67" rx="14" fill="#343434" stroke="#3b3b3b"/>
+    <path d="M13 48h10m-5-5v10" stroke="#fafafa" stroke-width="1.6" stroke-linecap="round"/>
+    <text class="ui" x="33" y="52" font-size="13" fill="#ff790e">Full access</text>
+    <text class="ui" x="305" y="52" text-anchor="end" font-size="13" fill="#fafafa">GPT-6.2 Astra <tspan fill="#a0a0a0">Medium</tspan></text>
+    <use href="#composer-mic" transform="translate(326 48)" stroke="#fafafa"/>
+    <circle cx="360" cy="48" r="12" fill="#fff"/>
+    <path d="M355.5 47v3m3-7v11m3-9v7m3-5v2" fill="none" stroke="#161616" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
   <path d="M474 148H726" fill="none" stroke="#83e5c8" stroke-width="2" class="flow" />
   <path d="M716 142l7 6-7 6" fill="none" stroke="#83e5c8" stroke-width="2" />
   <rect x="497" y="128" width="206" height="40" rx="20" fill="#15372f" stroke="#377b67" />
