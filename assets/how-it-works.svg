@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="228" viewBox="0 0 1200 228" role="img" aria-labelledby="title desc">
+  <title id="title">How neon-astra works</title>
+  <desc id="desc">Queue silently, work in parallel, then wake on kqueue with the reply and git diff.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+      .heading { fill: #f0f0ef; font-size: 24px; font-weight: 600; }
+      .body { fill: #c3cbd3; font-size: 18px; }
+      .code { font-family: Menlo, monospace; font-size: 17px; }
+      .icon { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <filter id="shadow" x="-6%" y="-10%" width="112%" height="124%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#010409" flood-opacity=".34"/>
+    </filter>
+    <g id="card">
+      <rect width="376" height="184" rx="13" fill="#161b22" stroke="#30363d" filter="url(#shadow)"/>
+      <path d="M13 1h350q12 0 12 12v13H1V13Q1 1 13 1Z" fill="#1c2128"/>
+      <path d="M1 26h374" stroke="#30363d"/>
+      <circle cx="17" cy="13" r="3.5" fill="#ff5f56"/>
+      <circle cx="29" cy="13" r="3.5" fill="#ffbd2e"/>
+      <circle cx="41" cy="13" r="3.5" fill="#27c93f"/>
+    </g>
+  </defs>
+  <g transform="translate(20 16)">
+    <use href="#card"/>
+    <g transform="translate(20 45)" class="icon" stroke="#83e5c8">
+      <rect width="38" height="38" rx="10" fill="#15372f" stroke="none"/>
+      <rect x="7" y="10" width="24" height="18" rx="3"/>
+      <path d="m12 15 4 4-4 4m8 0h5"/>
+    </g>
+    <text class="heading" x="71" y="73">1. Queue silently</text>
+    <text class="body" x="20" y="114">Your agent sends a prompt via
+      <tspan x="20" dy="25"><tspan class="code" fill="#83e5c8">codex queue</tspan>. Zero screenshots,</tspan>
+      <tspan x="20" dy="25">zero focus steals.</tspan>
+    </text>
+  </g>
+  <g transform="translate(412 16)">
+    <use href="#card"/>
+    <g transform="translate(20 45)" class="icon" stroke="#93bcff">
+      <rect width="38" height="38" rx="10" fill="#1b2e49" stroke="none"/>
+      <path d="M7 25V11q0-2 2-2h6l3 3h9m-16 6h7l3 3h10v8H11z"/>
+    </g>
+    <text class="heading" x="71" y="73">2. Work in parallel</text>
+    <text class="body" x="20" y="114">One or many Codex Desktop chats
+      <tspan x="20" dy="25">edit code in your shared repo or</tspan>
+      <tspan x="20" dy="25">isolated worktrees.</tspan>
+    </text>
+  </g>
+  <g transform="translate(804 16)">
+    <use href="#card"/>
+    <g transform="translate(20 45)" class="icon" stroke="#edb583">
+      <rect width="38" height="38" rx="10" fill="#372a23" stroke="none"/>
+      <path d="M21 10a8 8 0 0 0-12 7v4l-3 5h20l-3-5m-10 9q3 3 6 0"/>
+      <path d="m29 6-6 9h5l-2 7 8-11h-6z" fill="#edb583" stroke="none"/>
+    </g>
+    <text class="heading" x="71" y="73">3. Wake on kqueue</text>
+    <text class="body" x="20" y="114">Your agent sleeps at 0 tokens and
+      <tspan x="20" dy="25">wakes in ~1–2 ms with the reply +</tspan>
+      <tspan x="20" dy="25" class="code" fill="#edb583">git diff</tspan>.
+    </text>
+  </g>
+</svg>

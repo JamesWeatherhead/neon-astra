@@ -22,6 +22,8 @@
 </tr>
 </table>
 
+<img src="./assets/how-it-works.svg" width="100%" alt="Your agent silently queues a prompt with codex queue. Codex Desktop chats edit a shared repo or isolated worktrees in parallel. A kqueue event wakes the idle agent with the reply and git diff.">
+
 ## Install
 
 Open a signed-in Codex Desktop chat and confirm that your CLI supports `codex queue --help`.
