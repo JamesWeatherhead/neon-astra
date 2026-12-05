@@ -12,10 +12,18 @@ astra-bridge send -d "$PWD" 'Review the staged changes. Identify any failing edg
 astra-bridge diff -d "$PWD" -m 10
 ```
 
-For independent work, queue a turn and continue locally.
+## Zero-Token Reactive Wakeup
+
+Never poll in a loop. For one turn, run blocking `send` as an orchestrator background task. For several, dispatch each with `--no-wait` and keep the printed reply paths.
 
 ```sh
 astra-bridge send --no-wait -d "$PWD" 'Check the README examples against the CLI.'
 ```
 
-Retain the printed THREAD_ID and REPLY_FILE values as data. A queue receipt confirms submission. Read the matching file once its final line is exactly `<!--DONE-->`. Each send gets a unique path. Use separate chats and disjoint edits for parallel writers. A timeout (exit 2) leaves the queued work running. Inspect its reply path before resubmitting. Git status and diff describe the shared working tree and can include other people's changes.
+Pass those paths to a single background task:
+
+```sh
+astra-bridge wait "$first_reply" "$second_reply" -d "$PWD" -t 420
+```
+
+Do other work or sleep. Let task exit wake the orchestrator automatically when the host supports completion notifications. Waiting consumes zero LLM tokens. Exit 0 means all replies were printed. On exit 2, resume with `wait` on the listed outstanding paths. Use separate chats and disjoint edits for parallel writers. Git status and diff describe the shared working tree and can include other people's changes.

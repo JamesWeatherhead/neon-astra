@@ -36,11 +36,21 @@ astra-bridge send --no-wait -d "$PWD" 'Review the documentation examples against
 astra-bridge diff -d "$PWD" -m 10
 ```
 
-`--no-wait` prints the thread ID and a unique reply path under `~/.astra-bridge/turns/`. The receiving agent writes a temporary file ending with the line `<!--DONE-->` and renames it into place. A waiting sender checks the file on directory events, with a 25 ms fallback check. A timeout (default 300 seconds, exit code 2) ends the local wait. The receiver can still finish.
+`--no-wait` prints the thread ID and a unique reply path under `~/.astra-bridge/turns/`. The receiving agent writes a temporary file ending with the line `<!--DONE-->` and renames it into place. Both blocking commands sleep in `kqueue` between filesystem events. A timeout (default 300 seconds, exit code 2) ends the local wait. The receiver can still finish.
 
 ![Finder and Terminal showing a shared checkout, the completed reply, and a Git diff stat](assets/workflow-handoff.svg)
 
 With `-d`, a blocking send includes `git status --short`, unstaged `git diff --stat`, and up to 40 recently modified file paths. The report can include concurrent edits. Give parallel writers separate worktrees and separate chats.
+
+## Zero-Token Reactive Wakeup
+
+Run a blocking `send` as an orchestrator background task for one turn. For parallel turns, dispatch each with `send --no-wait`, keep its printed `REPLY_FILE`, and run one background task with all the paths:
+
+```sh
+astra-bridge wait "$review_reply" "$docs_reply" -d "$PWD" -t 420
+```
+
+Never poll in a loop. In an agent host with background-task completion notifications, let process exit wake the orchestrator automatically. The waiting agent spends zero LLM tokens while asleep. Each completed reply prints once, including replies already on disk. Exit 0 means all replies arrived. Exit 2 lists the outstanding paths so you can resume waiting without resending. Optional `--stream` writes a heartbeat to stderr every ten seconds.
 
 ## Drop into any agent
 
@@ -51,7 +61,7 @@ When asked to delegate to Astra, use astra-bridge from the shared checkout.
 Run `astra-bridge status` and check the target chat has GPT-6.2 Astra selected in Desktop.
 Run `astra-bridge send -d "$PWD" 'Review the staged diff for regressions.'`, replacing the prompt with the task.
 For background work, add `--no-wait` and keep the printed REPLY_FILE path.
-Read that file when its last line is exactly `<!--DONE-->`, then check the diff before reporting back.
+Run `astra-bridge wait "$REPLY_FILE"` as a background task and let process exit wake you. Never poll in a loop.
 ```
 
 Agents with skill discovery can also use the [drop-in skill](skills/astra-bridge/SKILL.md).

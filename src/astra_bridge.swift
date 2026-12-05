@@ -109,6 +109,79 @@ func workspaceSummary(dir: String, since: Date) -> String {
     return sections.isEmpty ? "(no file changes detected)" : sections.joined(separator: "\n\n")
 }
 
+// Register synchronously before reading so an atomic rename or a final append
+// between the read and the blocking kevent call cannot be missed.
+func watchWrites(_ fd: Int32, queue: Int32) {
+    var change = kevent64_s()
+    change.ident = UInt64(fd)
+    change.filter = Int16(EVFILT_VNODE)
+    change.flags = UInt16(EV_ADD | EV_CLEAR)
+    change.fflags = UInt32(NOTE_WRITE | NOTE_RENAME | NOTE_DELETE | NOTE_EXTEND)
+    guard kevent64(queue, &change, 1, nil, 0, 0, nil) == 0 else {
+        fail("registering reply watcher: " + String(cString: strerror(errno)))
+    }
+}
+
+func waitForReplies(_ paths: [String], timeout: Double, stream: Bool,
+                    onReply: (String, String) -> Void) {
+    let queue = kqueue()
+    guard queue >= 0 else { fail("opening kqueue: " + String(cString: strerror(errno))) }
+    defer { close(queue) }
+    var directories: [Int32] = []
+    defer { for fd in directories { close(fd) } }
+    var pending = Set(paths)
+    for parent in Set(paths.map({ URL(fileURLWithPath: $0).deletingLastPathComponent().path })) {
+        let fd = open(parent, O_EVTONLY | O_DIRECTORY)
+        guard fd >= 0 else { fail("watching " + parent + ": " + String(cString: strerror(errno))) }
+        directories.append(fd)
+        watchWrites(fd, queue: queue)
+    }
+
+    let start = ProcessInfo.processInfo.systemUptime
+    let deadline = start + timeout
+    var heartbeat = start + 10
+    while true {
+        var partialFiles: [FileHandle] = []
+        defer { for file in partialFiles { file.closeFile() } }
+        for path in paths where pending.contains(path) {
+            let fd = open(path, O_RDONLY | O_NONBLOCK)
+            if fd < 0 && errno == ENOENT { continue }
+            guard fd >= 0 else { fail("opening " + path + ": " + String(cString: strerror(errno))) }
+            let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            partialFiles.append(file)
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+                fail("expected a regular reply file: " + path)
+            }
+            watchWrites(fd, queue: queue)
+            do {
+                let data = try file.readToEnd() ?? Data()
+                guard let content = String(data: data, encoding: .utf8) else { continue }
+                let body = content.trimmingCharacters(in: .newlines)
+                guard body.split(whereSeparator: \.isNewline).last == Substring(doneSentinel) else { continue }
+                onReply(path, body.dropLast(doneSentinel.count).trimmingCharacters(in: .whitespacesAndNewlines))
+                pending.remove(path)
+            } catch { fail("reading " + path + ": " + error.localizedDescription) }
+        }
+        if pending.isEmpty { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if now >= deadline {
+            fputs("[astra-bridge] Timed out waiting for " + pending.sorted().joined(separator: ", ") + "\n", stderr)
+            exit(2)
+        }
+        if stream && now >= heartbeat {
+            fputs("[astra-bridge] Waiting for \(pending.count) after \(Int(now - start))s\n", stderr)
+            heartbeat = now + 10
+        }
+        let interval = (stream ? min(heartbeat, deadline) : deadline) - now
+        var delay = timespec(tv_sec: Int(interval), tv_nsec: Int((interval - floor(interval)) * 1e9))
+        var event = kevent64_s()
+        if kevent64(queue, nil, 0, &event, 1, 0, &delay) < 0 && errno != EINTR {
+            fail("waiting for reply: " + String(cString: strerror(errno)))
+        }
+    }
+}
+
 func printUsage() {
     print("""
     astra-bridge (silent native Swift) - Background, zero-screen-jump CLI bridge to GPT-6.2 Astra
@@ -116,6 +189,7 @@ func printUsage() {
     Usage:
       astra-bridge status
       astra-bridge send [options] [prompt]
+      astra-bridge wait <reply_file>... [-d <dir>] [-t <sec>] [--stream]
       astra-bridge diff -d <dir> [-m <minutes>]
 
     Send options:
@@ -162,6 +236,35 @@ case "diff":
     guard !dir.isEmpty else { fputs("Error: -d/--dir is required\n", stderr); exit(1) }
     print(workspaceSummary(dir: URL(fileURLWithPath: dir).standardizedFileURL.path, since: Date().addingTimeInterval(-minutes * 60)))
     exit(0)
+
+case "wait":
+    var paths: [String] = []
+    var workDir: String?
+    var timeout = 300.0
+    var stream = false
+    var i = 1
+    while i < args.count {
+        switch args[i] {
+        case "-d", "--dir": workDir = optionValue(&i)
+        case "-t", "--timeout": timeout = seconds(optionValue(&i))
+        case "--stream": stream = true
+        default:
+            guard !args[i].hasPrefix("-") else { fail("unknown wait option " + args[i]) }
+            paths.append(URL(fileURLWithPath: args[i]).standardizedFileURL.path)
+        }
+        i += 1
+    }
+    guard !paths.isEmpty else { fail("wait requires at least one reply file") }
+    let started = Date()
+    waitForReplies(paths, timeout: timeout, stream: stream) { path, reply in
+        print("=== ASTRA REPLY: \(path) ===")
+        print(reply)
+        fflush(stdout)
+    }
+    if let dir = workDir {
+        print("\n=== WORKSPACE CHANGES ===")
+        print(workspaceSummary(dir: dir, since: started))
+    }
 
 case "send":
     var promptParts: [String] = []
@@ -249,54 +352,12 @@ case "send":
         exit(0)
     }
 
-    let watchDirFD = open(replyURL.deletingLastPathComponent().path, O_EVTONLY)
-    let sem = DispatchSemaphore(value: 0)
-    var source: DispatchSourceFileSystemObject?
-    if watchDirFD >= 0 {
-        let s = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: watchDirFD,
-            eventMask: [.write, .rename, .extend, .attrib],
-            queue: DispatchQueue.global(qos: .userInteractive)
-        )
-        s.setEventHandler { sem.signal() }
-        s.setCancelHandler { close(watchDirFD) }
-        s.resume()
-        source = s
+    waitForReplies([replyPath], timeout: max(0, timeoutSec - Date().timeIntervalSince(t0)), stream: stream) { _, reply in
+        let elapsed = Date().timeIntervalSince(t0)
+        let astraSec = max(0.0, elapsed - (sendMs / 1000.0))
+        print(String(format: "=== ASTRA REPLY (silent | total=%.2fs | queue=%.0fms | after_queue=%.2fs) ===", elapsed, sendMs, astraSec))
+        print(reply)
     }
-    defer { source?.cancel() }
-
-    let deadline = t0.addingTimeInterval(timeoutSec)
-    var lastBeat = t0
-    var finalContent: String?
-
-    while Date() < deadline {
-        if let content = try? String(contentsOf: replyURL, encoding: .utf8),
-           content.split(whereSeparator: \.isNewline).last == Substring(doneSentinel) {
-            finalContent = content
-            break
-        }
-        if stream && Date().timeIntervalSince(lastBeat) >= 10.0 {
-            let elapsed = Int(Date().timeIntervalSince(t0))
-            fputs("[astra-bridge] Waiting... (\(elapsed)s)\n", stderr)
-            lastBeat = Date()
-        }
-        _ = sem.wait(timeout: .now() + .milliseconds(25))
-    }
-
-    guard let content = finalContent else {
-        fputs("[astra-bridge] Timed out after \(Int(timeoutSec))s\n", stderr)
-        exit(2)
-    }
-
-    let elapsed = Date().timeIntervalSince(t0)
-    let astraSec = max(0.0, elapsed - (sendMs / 1000.0))
-    let cleaned = content
-        .trimmingCharacters(in: .newlines)
-        .dropLast(doneSentinel.count)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-
-    print(String(format: "=== ASTRA REPLY (silent | total=%.2fs | queue=%.0fms | after_queue=%.2fs) ===", elapsed, sendMs, astraSec))
-    print(cleaned)
 
     if let wd = workDir {
         print("\n=== WORKSPACE CHANGES ===")
