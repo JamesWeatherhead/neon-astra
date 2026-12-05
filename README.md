@@ -1,6 +1,6 @@
 <div align="center">
 <h1>neon-astra</h1>
-<p>Silent 85 KB Swift bridge from Gemini 4 Neon, Claude Code, or Cursor to GPT-6.2 Astra in Codex Desktop.</p>
+<p>From Antigravity (Gemini 4 Neon), Claude Code, or Cursor, use <code>astra-bridge</code> for GPT-6.2 Astra in Codex Desktop or <code>claude-bridge</code> for Opus 5 High and Science Beta in Claude Desktop.</p>
 
 <p align="center">
   <img alt="macOS arm64 + x86_64" src="https://img.shields.io/badge/macOS-arm64%20%2B%20x86__64-31383c?style=flat-square&amp;labelColor=202426">
@@ -10,7 +10,7 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-31383c?style=flat-square&amp;labelColor=202426"></a>
 </p>
 
-<p><a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#mcp">MCP</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#faq">FAQ</a></p>
+<p><a href="#install">Install</a> · <a href="#usage">Codex usage</a> · <a href="#claude-desktop">Claude Desktop</a> · <a href="#mcp">MCP</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#faq">FAQ</a></p>
 
 <img src="./assets/hero-bridge.svg" width="100%" alt="Antigravity sends a prompt through codex queue. Codex Desktop returns the reply through a kqueue wakeup.">
 </div>
@@ -96,6 +96,37 @@ astra-bridge watch --jsonl --count 20 -t 90
 The stream can start empty. Each flushed line contains `event`, `alias`, `thread_id`, `reply_file`, `reply`, and `remaining` (the number of unclaimed jobs). Omit `--count` and `-t` to keep listening indefinitely. Concurrent watchers and `next` consumers share claims.
 
 Across 20 completions, median rename-to-line delivery was **0.832 ms**. A fresh `next` process with a ready reply took **13.631 ms** from launch to exit. A real one-second poller took **499.542 ms** from rename to observation.
+
+## Claude Desktop
+
+`claude-bridge` uses macOS Accessibility to enter a prompt and press Send in Claude Desktop. Keep a Claude window open on the same macOS Space and grant Accessibility access to the process running the bridge. If the composer contains an unsent draft, the bridge stops before writing.
+
+<img src="./assets/claude-bridge.svg" width="100%" alt="Antigravity submits a prompt to Claude Desktop through AXValue and AXPress. A file reply wakes the caller through kqueue in a measured 3.24 ms, without screenshots or a focus change on the same Space.">
+
+Inspect the live window, then list the sidebar chats and switch using a unique part of a chat title:
+
+```sh
+claude-bridge status --json
+claude-bridge chats list --json
+claude-bridge chats switch 'Experiment review'
+```
+
+Open Science Beta, enable Science mode, and ask Opus 5 High a question in the selected chat:
+
+```sh
+claude-bridge tab science
+claude-bridge science on
+claude-bridge chat 'Which control would distinguish these two explanations?'
+```
+
+For an MCP client, use `claude-bridge mcp` as the stdio server command.
+
+| Local measurement | Result |
+| --- | --- |
+| Live `status --json`, same Space | **51.9 ms** median over 20 launches, with zero focus steals |
+| Live `chats list --json` | **63.9 ms** median, with all 15 sidebar chats returned in 20 of 20 runs |
+| File wakeup via `kevent64` | **3.24 ms** median over 20 trials |
+| Native Swift MCP | **54.9 ms** cold boot · **26.2 ms** per persistent call (100 calls) |
 
 <a name="mcp"></a>
 
