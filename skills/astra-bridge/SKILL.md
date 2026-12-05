@@ -3,6 +3,8 @@ name: astra-bridge
 description: Delegate a scoped coding task from a macOS shell to an existing Codex Desktop chat and collect its reply and workspace diff. Use when asked to collaborate through astra-bridge.
 ---
 
+Tested with Antigravity (Gemini 4 Neon) on macOS. Other macOS agents can call the CLI from a shell or use `astra-bridge mcp` over stdio.
+
 Run `astra-bridge status` to see the selected chat. Pin a known chat with `--thread "$thread_id"` or `ASTRA_THREAD` when several are open. The receiver uses its own model, permissions and workspace access.
 
 Send a self-contained prompt with the absolute shared checkout and a concrete completion condition. Use `-f prompt.txt` for multiline input.
@@ -43,7 +45,7 @@ Parse the JSON directly or use `jq` as above. Use `next` for all tracked no-wait
 
 With simulated 150 ms and 1,200 ms workers, the waiting `next` process exited 3.76 ms after fast-file publication (20-trial median). First completion took 159.15 ms against 1208.34 ms for the all-replies barrier (7.59× paired turnaround).
 
-On a current source install, use `astra-bridge chats discover -n 10 --json` to find recent thread IDs, names, timestamps, and registered aliases. For a sequence of completions, launch one persistent consumer:
+Use `astra-bridge chats discover -n 10 --json` to find recent thread IDs, names, timestamps, and registered aliases. For a sequence of completions, launch one persistent consumer:
 
 ```sh
 astra-bridge watch --jsonl --count 20 -t 90
