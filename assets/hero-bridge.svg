@@ -13,6 +13,7 @@
         .cue { animation: var(--cue) 10s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
         .command { --cue: dispatch; }
         .sleep { --cue: queued; }
+        .returned { --cue: returned; }
         .idle { --cue: idle; }
         .working { --cue: edit; }
         .pulse { --cue: heartbeat; }
@@ -25,7 +26,8 @@
         .inbound.packet { --cue: return-packet; }
       }
       @keyframes dispatch { 0%,100% { opacity: 0; } 8%,94% { opacity: 1; } }
-      @keyframes queued { 0%,6%,100% { opacity: 0; } 16%,70% { opacity: 1; } 74%,99% { opacity: 0; } }
+      @keyframes queued { 0%,6%,100% { opacity: 0; } 16%,70% { opacity: 1; } 72%,99% { opacity: 0; } }
+      @keyframes returned { 0%,72%,100% { opacity: 0; } 74%,94% { opacity: 1; } }
       @keyframes idle { 0%,32%,100% { opacity: 1; } 34%,97% { opacity: 0; } }
       @keyframes edit { 0%,34%,60%,100% { opacity: 0; } 38%,57% { opacity: 1; } }
       @keyframes heartbeat { 34%,47%,60% { opacity: .5; } 40%,53% { opacity: 1; } }
@@ -50,14 +52,14 @@
       @keyframes send-packet {
         0%,18% { opacity: 0; transform: translateX(0); }
         20% { opacity: 1; }
-        26% { transform: translateX(126px); }
+        26% { transform: translateX(209px); }
         32% { opacity: 1; }
         34%,100% { opacity: 0; transform: translateX(252px); }
       }
       @keyframes return-packet {
         0%,60% { opacity: 0; transform: translateX(0); }
         62%,72% { opacity: 1; }
-        67% { transform: translateX(-126px); }
+        67% { transform: translateX(-220px); }
         74%,100% { opacity: 0; transform: translateX(-252px); }
       }
       @media (prefers-reduced-motion: reduce) { .cue { animation: none; } }
@@ -99,9 +101,10 @@
   <text class="ui" x="35" y="221" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">Handoff</text>
   <g class="command cue">
     <rect x="138" y="95" width="322" height="81" rx="11" fill="#15151a" stroke="#232328"/>
-    <text class="mono" x="150" y="120" font-size="13.5" fill="#81ddc5">$ astra-bridge send --chat swift-core</text>
-    <text class="mono" x="150" y="142" font-size="15" fill="#ececea">"Review the parser."</text>
-    <text class="ui sleep cue" x="150" y="163" font-size="12" fill="#a3a3ab">Queued silently · sleeping at 0 tokens</text>
+    <text class="mono" x="153" y="120" font-size="13.1" fill="#81ddc5">$ astra-bridge send --chat swift-core</text>
+    <text class="mono" x="153" y="142" font-size="15" fill="#ececea">"Review the parser."</text>
+    <text class="ui sleep cue" x="153" y="163" font-size="12" fill="#a3a3ab">Queued silently · sleeping at 0 tokens</text>
+    <text class="ui returned cue" x="153" y="163" font-size="12" fill="#92baa9">✓ Returned · 0 focus steals</text>
   </g>
   <g class="receipt cue">
     <rect x="138" y="184" width="322" height="54" rx="10" fill="#15151a" stroke="#2b4039"/>
@@ -111,12 +114,12 @@
   <g transform="translate(138 246)">
     <rect width="322" height="67" rx="15" fill="#111015" stroke="#232328"/>
     <rect x="3" y="3" width="316" height="61" rx="13" fill="#15151a" stroke="#232328"/>
-    <path d="M14 46h9m-4.5-4.5v9" stroke="#b7b7c1" stroke-width="1.4"/>
-    <text class="ui" x="155" y="50" text-anchor="end" font-size="12" fill="#f2f2f5">Gemini 4 Neon <tspan fill="#9898a3">Medium</tspan></text>
+    <path d="M12 46h9m-4.5-4.5v9" stroke="#b7b7c1" stroke-width="1.4"/>
+    <text class="ui" x="161.5" y="50" text-anchor="end" font-size="12" fill="#f2f2f5">Gemini 4 Neon <tspan fill="#9898a3">Medium</tspan></text>
     <g stroke="#b7b7c1" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m164 44 3 3 3-3"/>
+      <path d="m170 44 3 3 3-3"/>
       <path d="m197 40 4.5 1.8v3.5q0 3.7-4.5 6-4.5-2.3-4.5-6v-3.5zM197 43.5v2.5m0 2v.1"/>
-      <path d="m248 44 3 3 3-3"/>
+      <path d="m247.5 44 3 3 3-3"/>
     </g>
     <text class="ui" x="239" y="50" text-anchor="end" font-size="12" fill="#c4c4cf">Turbo</text>
     <use href="#composer-mic" transform="translate(274 46)" stroke="#b7b7c1"/>
@@ -156,19 +159,26 @@
     <circle cx="360" cy="48" r="12" fill="#fff"/>
     <path d="M355.5 47v3m3-7v11m3-9v7m3-5v2" fill="none" stroke="#161616" stroke-width="1.6" stroke-linecap="round"/>
   </g>
-  <!-- Packets travel along the lower edge of each pill, clear of its label. -->
-  <path class="lane outbound cue" d="M474 166h252" fill="none" stroke="#83e5c8" stroke-width="2"/>
-  <rect class="outbound cue" x="497" y="128" width="206" height="38" rx="19" fill="#15372f" stroke="#83e5c8"/>
-  <text class="mono" x="600" y="153" font-size="17" text-anchor="middle" fill="#83e5c8">codex queue →</text>
+  <g stroke="#83e5c8">
+    <path class="lane outbound cue" d="M474 147h252" stroke-width="2"/>
+    <path d="m720 143 5 4-5 4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect class="outbound cue" x="497" y="128" width="206" height="38" rx="19" fill="none" stroke-width="2.5" filter="url(#glow)"/>
+    <rect class="outbound cue" x="497" y="128" width="206" height="38" rx="19" fill="#15372f"/>
+  </g>
   <g class="packet outbound cue" fill="#83e5c8">
-    <circle cx="474" cy="166" r="6" filter="url(#glow)"/><circle cx="474" cy="166" r="3.3"/>
+    <circle cx="474" cy="147" r="6" filter="url(#glow)"/><circle cx="474" cy="147" r="3.3"/>
   </g>
-  <path class="lane inbound cue" d="M474 227h252" fill="none" stroke="#93bcff" stroke-width="2"/>
-  <rect class="inbound cue" x="497" y="189" width="206" height="38" rx="19" fill="#1b2e49" stroke="#93bcff"/>
-  <text class="mono" x="600" y="214" font-size="17" text-anchor="middle" fill="#93bcff">← watch · 0.83 ms</text>
+  <text class="mono" x="600" y="153" font-size="17" text-anchor="middle" fill="#83e5c8" stroke="#15372f" stroke-width="2.5" paint-order="stroke fill">codex queue →</text>
+  <g stroke="#93bcff">
+    <path class="lane inbound cue" d="M474 208h252" stroke-width="2"/>
+    <path d="m480 204-5 4 5 4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect class="inbound cue" x="497" y="189" width="206" height="38" rx="19" fill="none" stroke-width="2.5" filter="url(#glow)"/>
+    <rect class="inbound cue" x="497" y="189" width="206" height="38" rx="19" fill="#1b2e49"/>
+  </g>
   <g class="packet inbound cue" fill="#93bcff">
-    <circle cx="726" cy="227" r="6" filter="url(#glow)"/><circle cx="726" cy="227" r="3.3"/>
+    <circle cx="726" cy="208" r="6" filter="url(#glow)"/><circle cx="726" cy="208" r="3.3"/>
   </g>
+  <text class="mono" x="600" y="214" font-size="17" text-anchor="middle" fill="#93bcff" stroke="#1b2e49" stroke-width="2.5" paint-order="stroke fill">← watch · 0.83 ms</text>
   <rect x="425" y="335" width="350" height="31" rx="15.5" filter="url(#pill-shadow)" fill="#161b22" stroke="#30363d" />
   <text class="ui" x="600" y="357" font-size="16" text-anchor="middle" fill="#bdc4ca">0 screenshots · 0 focus steals · 0 idle tokens</text>
 </svg>
