@@ -6,6 +6,7 @@
   <img alt="macOS arm64 + x86_64" src="https://img.shields.io/badge/macOS-arm64%20%2B%20x86__64-31383c?style=flat-square&amp;labelColor=202426">
   <img alt="Swift · 85 KB" src="https://img.shields.io/badge/Swift-85%20KB-293c37?style=flat-square&amp;labelColor=202426">
   <a href="https://github.com/JamesWeatherhead/neon-astra/releases/tag/v1.0.0"><img alt="Release v1.0.0" src="https://img.shields.io/badge/Release-v1.0.0-293b50?style=flat-square&amp;labelColor=202426"></a>
+  <a href="https://github.com/JamesWeatherhead/neon-astra/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/JamesWeatherhead/neon-astra/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-31383c?style=flat-square&amp;labelColor=202426"></a>
 </p>
 
@@ -18,13 +19,19 @@
 
 ## Install
 
-Open a signed-in Codex Desktop chat and confirm that your CLI supports `codex queue --help`.
+Open a signed-in Codex Desktop chat and confirm that your CLI supports `codex queue --help`. Install the latest prebuilt release:
 
 ```sh
-git clone https://github.com/JamesWeatherhead/neon-astra && cd neon-astra && ./install.sh
+curl -fsSL https://raw.githubusercontent.com/JamesWeatherhead/neon-astra/main/install.sh | sh
 ```
 
-The installer places the binary in `~/.local/bin`. Add that directory to your shell’s `PATH` if needed. To compile locally, run `./install.sh --from-source`.
+Or build from source with the Xcode Command Line Tools:
+
+```sh
+git clone https://github.com/JamesWeatherhead/neon-astra && cd neon-astra && ./install.sh --from-source
+```
+
+The installer places the binary in `~/.local/bin`. Add that directory to your shell’s `PATH` if needed.
 
 <p align="center"><img src="./assets/install-terminal.svg" width="92%" alt="Terminal installing the prebuilt arm64 binary and reporting the active chat."></p>
 

@@ -15,7 +15,7 @@
   <circle cx="79" cy="47" r="5" fill="#ffbd2e" />
   <circle cx="95" cy="47" r="5" fill="#27c93f" />
   <text class="ui" x="600" y="52" font-size="14" fill="#dddedf" text-anchor="middle" font-weight="550">Terminal</text>
-  <text class="mono" x="72" y="113" font-size="18" fill="#81ddc5" text-anchor="start" font-weight="400">$ git clone https://github.com/JamesWeatherhead/neon-astra &amp;&amp; cd neon-astra &amp;&amp; ./install.sh</text>
+  <text class="mono" x="72" y="113" font-size="18" fill="#81ddc5" text-anchor="start" font-weight="400">$ curl -fsSL https://raw.githubusercontent.com/JamesWeatherhead/neon-astra/main/install.sh | sh</text>
   <text class="mono" x="72" y="143" font-size="17" fill="#b1b3b9" text-anchor="start" font-weight="400">Installed ~/.local/bin/astra-bridge via prebuilt (arm64)</text>
   <text class="mono" x="72" y="187" font-size="18" fill="#81ddc5" text-anchor="start" font-weight="400">$ astra-bridge status</text>
   <text class="mono" x="72" y="215" font-size="17" fill="#ececea" text-anchor="start" font-weight="400">mode: silent-background (codex queue + kqueue)</text>
