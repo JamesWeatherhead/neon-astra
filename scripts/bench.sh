@@ -19,6 +19,7 @@ import hashlib, json, math, os, select, statistics, subprocess, sys, tarfile, ti
 
 bin_path, trials_s, work_dir, repo_root = sys.argv[1:5]
 trials = int(trials_s)
+os.environ["ASTRA_BRIDGE_HOME"] = os.path.join(work_dir, "state")
 
 print(f"=== neon-astra 5-Dimension Empirical Benchmark ({bin_path}) ===\n")
 
@@ -69,7 +70,7 @@ for _ in range(5):
     assert p.returncode == 0, f"MCP failed: {p.stderr}"
     lines = [json.loads(l) for l in p.stdout.strip().splitlines() if l.strip()]
     assert [line["id"] for line in lines] == [1, 2, 3]
-    assert len(lines[1]["result"]["tools"]) == 4 and not lines[2]["result"]["isError"]
+    assert len(lines[1]["result"]["tools"]) == 6 and not lines[2]["result"]["isError"]
     assert json.loads(lines[2]["result"]["content"][0]["text"])["ok"]
     mcp_times.append((t1 - t0) / 1e6)
 mcp_med = statistics.median(mcp_times)
@@ -89,7 +90,7 @@ for _ in range(5):
     t1 = time.perf_counter_ns()
     py_times.append((t1 - t0) / 1e6)
 py_med = statistics.median(py_times)
-print(f"[Dim 1 · MCP/JSON] native Swift MCP 3-call cold boot={mcp_med:.2f}ms  (vs Python={py_med:.2f}ms, {py_med/mcp_med:.1f}x faster; 4 tools, 0 parse errors)")
+print(f"[Dim 1 · MCP/JSON] native Swift MCP 3-call cold boot={mcp_med:.2f}ms  (vs Python={py_med:.2f}ms, {py_med/mcp_med:.1f}x faster; 6 tools, 0 parse errors)")
 
 # One request in flight at a time. Compare identical status work, including
 # response validation, with the cost of launching a fresh CLI for each call.
@@ -256,6 +257,59 @@ child = target / "keep"
 child.write_bytes(b"nested")
 obstructed(child, b"nested")
 print("[Rollback safety]  ignored untracked file and nested file/directory collision both preserved")
+
+# Two real selector processes use separate reply paths but the same job registry.
+# No Desktop turns are sent. Compare first completion and the all-replies barrier
+# on the same pair of synthetic publications; observe process exit in each arm.
+orch_env = dict(env, ASTRA_BRIDGE_HOME=os.path.join(work_dir, "multi_state"))
+
+def orch(*args):
+    return json.loads(subprocess.check_output([bin_path, *args, "--json"], env=orch_env,
+                                             stderr=subprocess.PIPE, timeout=10))
+
+for i, alias in enumerate(("fast", "slow"), 1):
+    orch("chats", "add", alias, f"00000000-0000-4000-8000-{i:012d}", "--role", alias + " worker")
+
+def publish(path, deadline, alias):
+    time.sleep(max(0, deadline - time.perf_counter()))
+    tmp = path.with_suffix(".part")
+    tmp.write_text(alias + " done\n<!--DONE-->\n")
+    stamp = time.perf_counter()
+    os.replace(tmp, path)
+    return stamp
+
+def collect(proc):
+    stdout, stderr = proc.communicate()  # each CLI waiter has its own five-second deadline
+    end = time.perf_counter()
+    assert proc.returncode == 0, stderr
+    return end, json.loads(stdout)
+
+wakes, firsts, lasts, ratios = [], [], [], []
+for _ in range(trials):
+    paths = [Path(orch("send", "--chat", alias, "--no-wait", "test")["reply_file"]) for alias in ("fast", "slow")]
+    def launch(*args):
+        return subprocess.Popen([bin_path, *args, "-t", "5", "--json"], env=orch_env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        first = pool.submit(collect, launch("next"))
+        all_done = pool.submit(collect, launch("wait", *paths))
+        start = time.perf_counter()
+        fast_write = pool.submit(publish, paths[0], start + .150, "fast")
+        pool.submit(publish, paths[1], start + 1.200, "slow")
+        end, event = first.result()
+        assert event["alias"] == "fast" and event["reply"] == "fast done" and event["remaining_aliases"] == ["slow"]
+        assert not all_done.done(), "first completion unexpectedly blocked on slow"
+        _, second = collect(launch("next"))
+        assert second["alias"] == "slow" and second["reply"] == "slow done" and second["remaining_count"] == 0
+        last, batch = all_done.result()
+        assert len(batch["replies"]) == 2 and not orch("jobs")["jobs"]
+        wakes.append((end - fast_write.result()) * 1000)
+        firsts.append((end - start) * 1000)
+        lasts.append((last - start) * 1000)
+        ratios.append((last - start) / (end - start))
+print(f"[Multi-chat next]  {trials} paired trials, medians: wake={statistics.median(wakes):.2f}ms, "
+      f"fast={statistics.median(firsts):.2f}ms, all={statistics.median(lasts):.2f}ms, "
+      f"{statistics.median(ratios):.2f}x turnaround; second next delivered slow every time")
 
 # ---------------------------------------------------------------------------
 # Dimension 5: Distribution (Prebuilt tarball extract vs swiftc -O compile)

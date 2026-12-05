@@ -91,6 +91,9 @@ struct Options {
     var threads: [String] = []
     var tasks: [String] = []
     var operands: [String] = []
+    var chat: String?
+    var role = ""
+    var any = false
     var promptFile: String?
     var replyFile: String?
     var timeout = 300.0
@@ -114,6 +117,9 @@ struct Options {
             let arg = args[index]
             switch arg {
             case "--": operands += args.dropFirst(index + 1); return
+            case "--chat" where command == "send": chat = try value()
+            case "--role" where command == "chats": role = try value()
+            case "--any" where command == "wait": any = true
             case "--json": asJSON = true
             case "-d", "--dir": dir = absolute(try value())
             case "--thread" where ["send","fanout"].contains(command): threads.append(try value())
@@ -308,17 +314,23 @@ final class Activity {
 }
 
 func waitForReplies(_ paths: [String], dirs: Set<String>, options: Options, report: Report,
-                    onReply: (String, String) -> Void) throws {
+                    registryChanged: (() throws -> Bool)? = nil,
+                    onReply: (String, String) throws -> Void) throws {
     let queue = kqueue()
     guard queue >= 0 else { throw Failure("opening kqueue: " + String(cString: strerror(errno))) }
     defer { close(queue) }
     var directories: [Int32] = []
     defer { for fd in directories { close(fd) } }
     var pending = Set(paths)
-    for parent in Set(paths.map({ URL(fileURLWithPath: $0).deletingLastPathComponent().path })) {
+    var registryFD: Int32?
+    var checkRegistry = registryChanged != nil
+    var parents = Set(paths.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path })
+    if registryChanged != nil { parents.insert(bridgeHome.path) }
+    for parent in parents {
         let fd = open(parent, O_EVTONLY | O_DIRECTORY)
         guard fd >= 0 else { throw Failure("cannot watch reply directory: " + parent) }
         directories.append(fd)
+        if registryChanged != nil && parent == bridgeHome.path { registryFD = fd }
         try watchWrites(fd, queue: queue)
     }
     let activity = try options.idle != nil && !dirs.isEmpty ? Activity(dirs, queue: queue) : nil
@@ -329,6 +341,10 @@ func waitForReplies(_ paths: [String], dirs: Set<String>, options: Options, repo
     var heartbeat = lastActivity + 10
     while !pending.isEmpty {
         let now = uptime()
+        if checkRegistry {
+            if try registryChanged?() == true { throw SelectorRetry.changed }
+            checkRegistry = false
+        }
         let remaining = pending.sorted().joined(separator: ", ")
         report.data["pending"] = pending.sorted()
         if now >= deadline { throw Failure("Timed out waiting for " + remaining, 2) }
@@ -348,10 +364,9 @@ func waitForReplies(_ paths: [String], dirs: Set<String>, options: Options, repo
             guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw Failure("expected a regular file: " + path) }
             try watchWrites(fd, queue: queue)
             let bytes = try file.readToEnd() ?? Data()
-            guard let content = String(data: bytes, encoding: .utf8) else { continue }
-            let body = content.trimmingCharacters(in: .newlines)
-            guard body.split(whereSeparator: \.isNewline).last == Substring(doneSentinel) else { continue }
-            onReply(path, body.dropLast(doneSentinel.count).trimmingCharacters(in: .whitespacesAndNewlines))
+            guard let reply = cleanedReply(bytes) else { continue }
+            try onReply(path, reply)
+            if options.any { return }
             pending.remove(path)
             lastActivity = uptime()
         }
@@ -377,9 +392,158 @@ func waitForReplies(_ paths: [String], dirs: Set<String>, options: Options, repo
         var event = kevent64_s()
         let count = kevent64(queue, nil, 0, &event, 1, 0, &delay)
         if count < 0 && errno != EINTR { throw Failure("waiting for reply: " + String(cString: strerror(errno))) }
+        checkRegistry = count == 1 && registryFD == Int32(event.ident)
         if count == 1, activity?.watches.values.contains(Int32(event.ident)) == true { lastActivity = uptime() }
     }
     report.data["pending"] = [String]()
+}
+
+// All registry writers share a stable lock inode. Atomic file replacement lets
+// readers see complete JSON, including when several CLI processes finish together.
+let bridgeHome = ProcessInfo.processInfo.environment["ASTRA_BRIDGE_HOME"].map {
+    URL(fileURLWithPath: $0, isDirectory: true)
+} ?? fm.homeDirectoryForCurrentUser.appendingPathComponent(".astra-bridge")
+
+struct RegistryFile<Row: Codable> {
+    let name: String
+    var url: URL { bridgeHome.appendingPathComponent(name + ".json") }
+
+    func access<T>(_ body: (inout [Row]) throws -> (T, Bool)) throws -> T {
+        try fm.createDirectory(at: bridgeHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let lock = open(bridgeHome.appendingPathComponent(name + ".lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { throw Failure("cannot open " + name + " lock") }
+        defer { close(lock) }
+        while flock(lock, LOCK_EX) != 0 {
+            if errno != EINTR { throw Failure("cannot lock " + name) }
+        }
+        var rows: [Row]
+        do { rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: url)) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { rows = [] }
+        let (result, changed) = try body(&rows)
+        if changed { try JSONEncoder().encode(rows).write(to: url, options: .atomic) }
+        return result
+    }
+    func read() throws -> [Row] { try access { ($0, false) } }
+}
+
+struct NamedChat: Codable {
+    let alias: String, thread_id: String, role: String, dir: String?
+}
+struct TrackedJob: Codable {
+    let id: String, alias: String?, thread_id: String, reply_file: String, dir: String?, started_at: Double
+    var label: String { alias ?? thread_id }
+}
+let chatsFile = RegistryFile<NamedChat>(name: "chats")
+let jobsFile = RegistryFile<TrackedJob>(name: "jobs")
+
+func cleanedReply(_ bytes: Data) -> String? {
+    guard let content = String(data: bytes, encoding: .utf8) else { return nil }
+    let body = content.trimmingCharacters(in: .newlines)
+    guard body.split(whereSeparator: \.isNewline).last == Substring(doneSentinel) else { return nil }
+    return body.dropLast(doneSentinel.count).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func ready(_ path: String) -> Bool {
+    let fd = open(path, O_RDONLY | O_NONBLOCK)
+    guard fd >= 0 else { return false }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    var info = stat()
+    guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+          let bytes = try? handle.readToEnd() else { return false }
+    return cleanedReply(bytes) != nil
+}
+
+func untrack(_ id: String) throws -> Bool {
+    try jobsFile.access { rows in
+        guard let i = rows.firstIndex(where: { $0.id == id }) else { return (false, false) }
+        rows.remove(at: i)
+        return (true, true)
+    }
+}
+
+func manageChats(_ o: Options, report: Report) throws {
+    let args = o.operands
+    switch args.first {
+    case "add" where args.count == 3:
+        let alias = args[1]
+        guard !alias.isEmpty, !alias.contains(where: { $0.isWhitespace || $0.isNewline }),
+              UUID(uuidString: args[2]) != nil, !o.role.contains(where: \.isNewline) else {
+            throw Failure("expected a single-word alias, thread UUID and one-line role")
+        }
+        if let dir = o.dir { _ = try requireDirectory(dir) }
+        let chat = NamedChat(alias: alias, thread_id: args[2], role: o.role, dir: o.dir)
+        try chatsFile.access { rows in
+            rows.removeAll { $0.alias == alias }
+            rows.append(chat)
+            return ((), true)
+        }
+        report.data["alias"] = alias
+        report.line("Registered " + alias)
+    case "rm" where args.count == 2:
+        try chatsFile.access { rows in
+            guard let i = rows.firstIndex(where: { $0.alias == args[1] }) else { throw Failure("unknown alias: " + args[1]) }
+            rows.remove(at: i)
+            return ((), true)
+        }
+        report.line("Removed " + args[1])
+    case "list" where args.count == 1:
+        let jobs = try jobsFile.read()
+        let running = Set(jobs.filter { !ready($0.reply_file) }.map(\.thread_id))
+        let tracked = Set(jobs.map(\.thread_id))
+        report.data["chats"] = try chatsFile.read().sorted { $0.alias < $1.alias }.map { chat -> Object in
+            let status = running.contains(chat.thread_id) ? "running" : tracked.contains(chat.thread_id) ? "done" : "idle"
+            report.line([chat.alias, status, chat.role].filter { !$0.isEmpty }.joined(separator: "\t"))
+            return ["alias":chat.alias, "thread_id":chat.thread_id, "role":chat.role, "dir":chat.dir as Any, "status":status]
+        }
+    default: throw Failure("use chats add <alias> <thread_id>, chats list or chats rm <alias>")
+    }
+}
+
+enum SelectorRetry: Error { case changed }
+
+func selectReply(_ o: Options, report: Report) throws {
+    if let dir = o.dir { _ = try requireDirectory(dir) }
+    let explicit = o.operands.map(absolute)
+    var lost: Set<String> = []
+    while true {
+        let jobs = try jobsFile.read()
+        let byPath = Dictionary(uniqueKeysWithValues: jobs.map { ($0.reply_file, $0) })
+        let paths = (explicit.isEmpty ? jobs.map(\.reply_file) : explicit).filter { !lost.contains($0) }
+        guard !paths.isEmpty else { throw Failure("no pending jobs") }
+        let dirs = paths.compactMap { o.dir ?? byPath[$0]?.dir }
+        do {
+            // Watch registry changes alongside replies so a rejected submission
+            // or a competing consumer can never leave next waiting on a stale job.
+            try waitForReplies(paths, dirs: Set(dirs), options: o, report: report,
+                               registryChanged: explicit.isEmpty ? { try jobsFile.read().map(\.id) != jobs.map(\.id) } : nil) { path, reply in
+                let job = byPath[path]
+                let outstanding = try jobsFile.access { rows -> ([TrackedJob], Bool) in
+                    guard let job else { return (rows, false) }
+                    guard let i = rows.firstIndex(where: { $0.id == job.id }) else {
+                        lost.insert(path)
+                        throw SelectorRetry.changed
+                    }
+                    rows.remove(at: i)
+                    return (rows, true)
+                }
+                let remaining = outstanding.filter { !ready($0.reply_file) }
+                var labels = Set(remaining.map(\.label))
+                for other in explicit where other != path && byPath[other] == nil && !ready(other) { labels.insert(other) }
+                report.data = ["ok":true, "command":report.data["command"] as Any, "alias":job?.alias as Any,
+                               "thread_id":job?.thread_id as Any, "reply_file":path, "reply":reply,
+                               "remaining_count":labels.count, "remaining_aliases":labels.sorted()]
+                report.line([job?.label ?? path, job?.thread_id ?? ""].joined(separator: "\t") + "\n" + reply)
+                if let dir = o.dir ?? job?.dir {
+                    let since = job.map { Date(timeIntervalSince1970: $0.started_at) } ?? report.since
+                    let w = Workspace(dir, since: since)
+                    report.data["workspace"] = w.object
+                    report.line(w.text)
+                }
+                report.line("Running (\(labels.count)): " + labels.sorted().joined(separator: ", "))
+            }
+            return
+        } catch SelectorRetry.changed { continue }
+    }
 }
 
 struct Job {
@@ -391,7 +555,7 @@ struct Job {
         self.thread = thread
         self.prompt = prompt
         self.dir = dir
-        self.path = path ?? fm.homeDirectoryForCurrentUser.appendingPathComponent(".astra-bridge/turns/turn_\(id)_reply.md").path
+        self.path = path ?? bridgeHome.appendingPathComponent("turns/turn_\(id)_reply.md").path
         try fm.createDirectory(at: URL(fileURLWithPath: self.path).deletingLastPathComponent(), withIntermediateDirectories: true)
         guard !fm.fileExists(atPath: self.path) else { throw Failure("reply file already exists: " + self.path) }
     }
@@ -427,7 +591,13 @@ func dispatchJobs(_ jobs: [Job], codex: String, deadline: Double) -> [Result<Dou
 
 func runJobs(_ command: String, options o: Options, report: Report) throws {
     guard let codex = codexBinaryPath() else { throw Failure("codex CLI missing") }
-    var threads = o.threads
+    var named: NamedChat?
+    if let alias = o.chat {
+        guard o.threads.isEmpty else { throw Failure("choose either --chat or --thread") }
+        named = try chatsFile.read().first { $0.alias == alias }
+        guard named != nil else { throw Failure("unknown chat: " + alias) }
+    }
+    var threads = named.map { [$0.thread_id] } ?? o.threads
     if threads.isEmpty {
         guard let id = ProcessInfo.processInfo.environment["ASTRA_THREAD"] ?? latestThreadID() else { throw Failure("no Codex thread found") }
         threads = [id]
@@ -442,7 +612,7 @@ func runJobs(_ command: String, options o: Options, report: Report) throws {
     guard !tasks.isEmpty, tasks.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
         throw Failure("expected one or more nonempty prompts")
     }
-    var base = o.dir
+    var base = o.dir ?? named?.dir
     if fanout && base == nil { base = fm.currentDirectoryPath }
     if let base { _ = try requireDirectory(base) }
     var jobs: [Job] = []
@@ -480,6 +650,17 @@ func runJobs(_ command: String, options o: Options, report: Report) throws {
         }
     }
     let start = uptime()
+    let track = !fanout && o.noWait
+    if track {
+        try jobsFile.access { rows in
+            guard !rows.contains(where: { $0.reply_file == job.path }), !fm.fileExists(atPath: job.path) else {
+                throw Failure("reply file already in use: " + job.path)
+            }
+            rows.append(TrackedJob(id: job.id, alias: named?.alias, thread_id: job.thread, reply_file: job.path,
+                                   dir: job.dir, started_at: report.since.timeIntervalSince1970))
+            return ((), true)
+        }
+    }
     let receipts = dispatchJobs(jobs, codex: codex, deadline: report.start + o.timeout)
     let queueMS = (uptime() - start) * 1000
     report.data["queue_ms"] = queueMS
@@ -499,7 +680,11 @@ func runJobs(_ command: String, options o: Options, report: Report) throws {
     }
     if fanout { report.data["replies"] = rows }
     if o.noWait {
-        if let error = firstError { throw error }
+        if let error = firstError {
+            // A queue timeout has ambiguous delivery. Preserve its reply path.
+            if track, (error as? Failure)?.code != 2 { _ = try untrack(job.id) }
+            throw error
+        }
         report.line("THREAD_ID=" + job.thread + "\nREPLY_FILE=" + job.path)
         return
     }
@@ -544,7 +729,24 @@ func execute(_ command: String, _ o: Options, _ report: Report) throws {
         report.line(w.text)
     case "send", "fanout":
         try runJobs(command, options: o, report: report)
+    case "chats", "jobs", "next":
+        report.data = ["ok":true, "command":command]
+        if command == "chats" { try manageChats(o, report: report); return }
+        guard o.operands.isEmpty else { throw Failure(command + " takes no paths") }
+        if command == "next" {
+            var selector = o
+            selector.any = true
+            try selectReply(selector, report: report)
+        } else {
+            report.data["jobs"] = try jobsFile.read().map { job -> Object in
+                let status = ready(job.reply_file) ? "done" : "running"
+                report.line(job.label + "\t" + status + "\t" + URL(fileURLWithPath: job.reply_file).lastPathComponent)
+                return ["alias":job.alias as Any,"thread_id":job.thread_id,"reply_file":job.reply_file,
+                        "dir":job.dir as Any,"started_at":job.started_at,"status":status]
+            }
+        }
     case "wait":
+        if o.any { try selectReply(o, report: report); return }
         guard !o.operands.isEmpty else { throw Failure("wait requires at least one reply file") }
         if let dir = o.dir { _ = try requireDirectory(dir) }
         var replies: [Object] = []
@@ -577,12 +779,20 @@ struct MCPTool {
     func options(_ args: Object) throws -> Options {
         guard required.allSatisfy({ args[$0] != nil }) else { throw Failure("missing required tool arguments") }
         var result = try Options(name, [])
+        if name == "chats" {
+            let action = args["action"] as? String ?? "list"
+            result.operands = [action]
+            if let alias = args["alias"] as? String { result.operands.append(alias) }
+            if let thread = args["thread_id"] as? String { result.operands.append(thread) }
+        }
         for (key, value) in args {
             guard let type = fields[key] else { throw Failure("unknown argument " + key) }
             switch type {
             case "string":
                 guard let s = value as? String, !s.isEmpty else { throw Failure("expected nonempty string: " + key) }
                 switch key {
+                case "role": result.role = s
+                case "chat": result.chat = s
                 case "prompt": result.operands = [s]
                 case "dir": result.dir = absolute(s)
                 case "thread_id": result.threads = [s]
@@ -610,8 +820,10 @@ struct MCPTool {
 
 func serveMCP() {
     let tools = [
+        MCPTool(name:"chats", description:"List named chats (default), add or update an alias with thread_id, or rm an alias. List includes each role and live status.", fields:["action":"string","alias":"string","thread_id":"string","role":"string","dir":"string"], required:[]),
+        MCPTool(name:"next", description:"Consume the first completed tracked job.", fields:["timeout":"number","idle_timeout":"number"], required:[]),
         MCPTool(name:"status", description:"Inspect the selected Codex CLI and chat.", fields:[:], required:[]),
-        MCPTool(name:"send", description:"Queue a prompt in an existing Codex chat.", fields:["prompt":"string","thread_id":"string","dir":"string","timeout":"number","idle_timeout":"number","no_wait":"boolean","checkpoint":"boolean"], required:["prompt"]),
+        MCPTool(name:"send", description:"Queue a prompt in an existing Codex chat.", fields:["chat":"string","prompt":"string","thread_id":"string","dir":"string","timeout":"number","idle_timeout":"number","no_wait":"boolean","checkpoint":"boolean"], required:["prompt"]),
         MCPTool(name:"wait", description:"Wait for every supplied reply file.", fields:["reply_files":"array","dir":"string","timeout":"number","idle_timeout":"number"], required:["reply_files"]),
         MCPTool(name:"diff", description:"Summarize Git and recent filesystem changes.", fields:["dir":"string","minutes":"number"], required:["dir"])
     ]
@@ -672,8 +884,12 @@ func serveMCP() {
 
 let usage = """
 astra-bridge status [--json]
-astra-bridge send [--thread id] [-d dir] [-f prompt_file] [-o reply_file] [--checkpoint] [--no-wait] [prompt]
-astra-bridge wait <reply_file>... [-d dir]
+astra-bridge chats add <alias> <thread_id> [--role purpose] [-d dir] [--json]
+astra-bridge chats list [--json] | chats rm <alias>
+astra-bridge jobs [--json]
+astra-bridge next [-t seconds] [--idle-timeout seconds] [--stream] [--json]
+astra-bridge send [--thread id | --chat alias] [-d dir] [-f prompt_file] [-o reply_file] [--checkpoint] [--no-wait] [prompt]
+astra-bridge wait [--any] <reply_file>... [-d dir]
 astra-bridge fanout (--task prompt | --tasks-file tasks.jsonl)... [--thread id]... [-d dir] [--worktree]
 astra-bridge diff -d dir [-m minutes] [--json]
 astra-bridge rollback <checkpoint_id> -d dir

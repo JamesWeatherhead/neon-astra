@@ -56,6 +56,23 @@ astra-bridge wait "$reply_file" -d "$PWD" -t 420
 > [!TIP]
 > **Zero-Token Reactive Wakeup.** Run blocking `send` or `wait` as a background task in a host with completion notifications. Never poll in a loop. Process exit wakes the orchestrator, and the waiting agent spends zero LLM tokens while asleep.
 
+### Multi-Chat Event Loop
+
+For these commands, install the current checkout with `./install.sh --from-source`. Register each existing Desktop chat once. Queue independent tasks by alias, then run `next` as a background task. Its exit wakes the orchestrator with the first cleaned reply, its chat, the workspace diff when configured, and the aliases still running.
+
+```sh
+astra-bridge chats add swift-core "$THREAD_ID" --role "Swift implementation" -d "$PWD"
+astra-bridge send --no-wait --chat swift-core 'Review the parser.'
+finished=$(astra-bridge next --json)
+astra-bridge send --no-wait --chat "$(printf '%s' "$finished" | jq -er .alias)" 'Test your highest-priority finding.'
+```
+
+The example uses `jq` to route the follow-up to the chat that finished. An agent can read the same JSON directly. `chats list` shows roles and live status. `jobs` shows pending and ready receipts. Use `wait --any "$a" "$b"` to select from explicit files. Ordinary `wait` observes files. `next` and `wait --any` consume the selected tracked receipt. Concurrent selectors claim distinct jobs.
+
+MCP clients can register or list aliases through `astra_chats`, queue with `astra_send` (`chat` and `no_wait`), and consume a completion with `astra_next`. State lives in `~/.astra-bridge/{chats,jobs}.json`. Set `ASTRA_BRIDGE_HOME` for an isolated registry and reply directory.
+
+Across 20 paired trials with simulated 150 ms and 1,200 ms workers, median first completion was **165.24 ms** versus **1,217.55 ms** for the all-replies barrier (**7.36×** median paired turnaround). Fast-file publication to selector exit took **9.16 ms** median. A second `next` delivered the slow reply in every trial.
+
 <a name="mcp"></a>
 
 ## MCP & Agent Setup
