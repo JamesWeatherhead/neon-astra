@@ -60,7 +60,10 @@ astra-bridge wait "$reply_file" -d "$PWD" -t 420
 
 ### Multi-Chat Event Loop
 
-For these commands, install the current checkout with `./install.sh --from-source`. Register each existing Desktop chat once. Queue independent tasks by alias, then run `next` as a background task. Its exit wakes the orchestrator with the first cleaned reply, its chat, the workspace diff when configured, and the aliases still running.
+> **Human-bounded concurrency.** You set the worker limit by clicking **New chat** in Codex Desktop for each worker you want, then registering it with `astra-bridge chats add`.
+> The orchestrator can queue work silently across that pool without taking screen focus. The bridge cannot spawn extra Desktop threads that would consume more of your quota.
+
+For these commands, install the current checkout with `./install.sh --from-source`. Queue independent tasks by alias, then run `next` as a background task. Its exit wakes the orchestrator with the first cleaned reply, its chat, the workspace diff when configured, and the aliases still running.
 
 ```sh
 astra-bridge chats add swift-core "$THREAD_ID" --role "Swift implementation" -d "$PWD"
