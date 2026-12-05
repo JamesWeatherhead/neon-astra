@@ -13,9 +13,10 @@
       <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#010409" flood-opacity=".34"/>
     </filter>
     <g id="card">
-      <rect width="376" height="184" rx="13" fill="#161b22" stroke="#30363d" filter="url(#shadow)"/>
-      <path d="M13 1h350q12 0 12 12v13H1V13Q1 1 13 1Z" fill="#1c2128"/>
-      <path d="M1 26h374" stroke="#30363d"/>
+      <rect width="376" height="184" rx="13" fill="#010409" filter="url(#shadow)"/>
+      <rect width="376" height="184" rx="13" fill="#171818" stroke="#2c2d2e"/>
+      <path d="M13 1h350q12 0 12 12v13H1V13Q1 1 13 1Z" fill="#1b1c1c"/>
+      <path d="M1 26h374" stroke="#2c2d2e"/>
       <circle cx="17" cy="13" r="3.5" fill="#ff5f56"/>
       <circle cx="29" cy="13" r="3.5" fill="#ffbd2e"/>
       <circle cx="41" cy="13" r="3.5" fill="#27c93f"/>

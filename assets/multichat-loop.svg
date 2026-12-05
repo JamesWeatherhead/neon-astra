@@ -17,8 +17,9 @@
       <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#010409" flood-opacity=".32"/>
     </filter>
     <g id="chat">
-      <rect width="456" height="94" rx="13" fill="#161b22" stroke="#30363d" filter="url(#shadow)"/>
-      <rect x="18" y="52" width="201" height="27" rx="7" fill="#242c35"/>
+      <rect width="456" height="94" rx="13" fill="#010409" filter="url(#shadow)"/>
+      <rect width="456" height="94" rx="13" fill="#171818" stroke="#2c2d2e"/>
+      <rect x="18" y="52" width="201" height="27" rx="7" fill="#232328"/>
     </g>
   </defs>
 
@@ -26,15 +27,16 @@
   <path class="reply" d="M718 64H596q-16 0-16 16v145q0 16-16 16h-98" fill="none" stroke="#63c6aa" stroke-width="2.5" stroke-linecap="round"/>
   <path d="m474 235-8 6 8 6" fill="none" stroke="#63c6aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <g transform="translate(24 92)">
-    <rect width="434" height="182" rx="14" fill="#161b22" stroke="#30363d" filter="url(#shadow)"/>
-    <path d="M14 1h406q13 0 13 13v21H1V14Q1 1 14 1Z" fill="#1c2128"/>
-    <path d="M1 35h432" stroke="#30363d"/>
+    <rect width="434" height="182" rx="14" fill="#010409" filter="url(#shadow)"/>
+    <rect width="434" height="182" rx="14" fill="#171818" stroke="#2c2d2e"/>
+    <path d="M14 1h406q13 0 13 13v21H1V14Q1 1 14 1Z" fill="#1b1c1c"/>
+    <path d="M1 35h432" stroke="#2c2d2e"/>
     <circle cx="18" cy="18" r="4" fill="#ff5f56"/>
     <circle cx="32" cy="18" r="4" fill="#ffbd2e"/>
     <circle cx="46" cy="18" r="4" fill="#27c93f"/>
     <text x="217" y="23" text-anchor="middle" font-size="15">Orchestrator</text>
     <text class="name" x="20" y="70">Gemini 4 Neon</text>
-    <rect x="17" y="86" width="400" height="79" rx="8" fill="#10151c" stroke="#30363d"/>
+    <rect x="17" y="86" width="400" height="79" rx="8" fill="#15151a" stroke="#2c2d2e"/>
     <text class="mono" x="29" y="114" font-size="18"><tspan fill="#81ddc5">$</tspan> astra-bridge watch --jsonl</text>
     <text class="mono" x="29" y="151" font-size="17" fill="#81ddc5" style="fill:#81ddc5">← swift-core reply</text>
   </g>
@@ -59,7 +61,7 @@
     <use href="#chat"/>
     <text class="mono name" x="18" y="37">bench-qa</text>
     <text class="badge" x="30" y="71">GPT-6.2 Sol · Low</text>
-    <rect x="361" y="30" width="76" height="34" rx="17" fill="#252b32" stroke="#46505c"/>
+    <rect x="361" y="30" width="76" height="34" rx="17" fill="#343535" stroke="#3c3d3d"/>
     <text x="399" y="53" text-anchor="middle" font-size="16" style="fill:#c1c7cf">○ Idle</text>
   </g>
 </svg>

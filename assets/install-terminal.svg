@@ -6,10 +6,11 @@
       <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#010409" flood-opacity="0.34" />
     </filter>
   </defs>
-  <rect x="44" y="28" width="1112" height="248" rx="13" fill="#161b22" stroke="#30363d" stroke-width="1" filter="url(#elevation)" />
-  <rect x="45" y="29" width="1110" height="37" rx="12" fill="#1c2128" stroke="none" />
-  <rect x="45" y="52" width="1110" height="14" rx="0" fill="#1c2128" stroke="none" />
-  <path d="M45 66h1110" fill="none" stroke="#30363d" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="44" y="28" width="1112" height="248" rx="13" fill="#010409" filter="url(#elevation)" />
+  <rect x="44" y="28" width="1112" height="248" rx="13" fill="#171818" stroke="#2c2d2e" stroke-width="1" />
+  <rect x="45" y="29" width="1110" height="37" rx="12" fill="#1b1c1c" stroke="none" />
+  <rect x="45" y="52" width="1110" height="14" rx="0" fill="#1b1c1c" stroke="none" />
+  <path d="M45 66h1110" fill="none" stroke="#2c2d2e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
   <circle cx="63" cy="47" r="5" fill="#ff5f56" />
   <circle cx="79" cy="47" r="5" fill="#ffbd2e" />
   <circle cx="95" cy="47" r="5" fill="#27c93f" />

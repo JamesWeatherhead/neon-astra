@@ -7,28 +7,29 @@
     </filter>
   </defs>
   <desc id="desc">Paired elapsed times on a shared logarithmic scale. Shorter bars are faster. The installation comparison measures compilation and archive extraction.</desc>
-  <rect x="24" y="20" width="1152" height="890" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1" filter="url(#elevation)" />
-  <path d="M38 21h1124q13 0 13 13v31H25V34q0-13 13-13Z" fill="#1c2128" />
-  <path d="M25 65h1150" stroke="#30363d" />
+  <rect x="24" y="20" width="1152" height="890" rx="14" fill="#010409" filter="url(#elevation)" />
+  <rect x="24" y="20" width="1152" height="890" rx="14" fill="#171818" stroke="#2c2d2e" stroke-width="1" />
+  <path d="M38 21h1124q13 0 13 13v31H25V34q0-13 13-13Z" fill="#1b1c1c" />
+  <path d="M25 65h1150" stroke="#2c2d2e" />
   <circle cx="45" cy="43" r="5" fill="#ff5f56" />
   <circle cx="62" cy="43" r="5" fill="#ffbd2e" />
   <circle cx="79" cy="43" r="5" fill="#27c93f" />
   <text class="mono" x="600" y="49" font-size="17" fill="#e5e9ea" text-anchor="middle" font-weight="400">Benchmark · ./scripts/bench.sh 20</text>
   <text class="ui" x="55" y="102" font-size="22" fill="#e5e9ea" text-anchor="start" font-weight="600">Elapsed time</text>
   <text class="ui" x="1145" y="100" font-size="16" fill="#b5bec3" text-anchor="end" font-weight="400">Log scale · shorter is faster</text>
-  <rect x="515" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="515" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="515" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">0.1 ms</text>
-  <rect x="578" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="578" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="578" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">1 ms</text>
-  <rect x="641" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="641" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="641" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">10 ms</text>
-  <rect x="704" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="704" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="704" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">100 ms</text>
-  <rect x="767" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="767" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="767" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">1 s</text>
-  <rect x="830" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="830" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="830" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">10 s</text>
-  <rect x="893" y="137" width="1.00" height="734" rx="0" fill="#333739" />
+  <rect x="893" y="137" width="1.00" height="734" rx="0" fill="#343535" />
   <text class="mono" x="893" y="128" font-size="13" fill="#b6bec2" text-anchor="middle">100 s</text>
   <text class="ui" x="55" y="189" font-size="19" fill="#e5e9ea" text-anchor="start">Wakeup detection</text>
   <text class="mono" x="252" y="176" font-size="15" fill="#929ca4" text-anchor="start">Expected poll (500 ms)</text>
@@ -37,7 +38,7 @@
   <rect x="515" y="193" width="82.51" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="164" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="189" font-size="16" fill="#96ead3" text-anchor="middle">245× faster</text>
-  <rect x="55" y="229" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="229" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="280" font-size="19" fill="#e5e9ea" text-anchor="start">Waiting next</text>
   <text class="mono" x="252" y="267" font-size="15" fill="#929ca4" text-anchor="start">Prior run (9.16 ms)</text>
   <rect x="515" y="258" width="123.60" height="8" rx="4" fill="#929ca4" />
@@ -45,7 +46,7 @@
   <rect x="515" y="284" width="99.24" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="255" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="280" font-size="16" fill="#96ead3" text-anchor="middle">Prior / latest: 2.44×</text>
-  <rect x="55" y="320" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="320" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="371" font-size="19" fill="#e5e9ea" text-anchor="start">Persistent watch</text>
   <text class="mono" x="252" y="358" font-size="15" fill="#929ca4" text-anchor="start">Cold next (11.955 ms)</text>
   <rect x="515" y="349" width="130.89" height="8" rx="4" fill="#929ca4" />
@@ -53,7 +54,7 @@
   <rect x="515" y="375" width="68.93" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="346" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="371" font-size="16" fill="#96ead3" text-anchor="middle">9.62× faster</text>
-  <rect x="55" y="411" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="411" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="462" font-size="19" fill="#e5e9ea" text-anchor="start">Persistent MCP</text>
   <text class="mono" x="252" y="449" font-size="15" fill="#929ca4" text-anchor="start">Cold CLI (6.934 ms)</text>
   <rect x="515" y="440" width="115.98" height="8" rx="4" fill="#929ca4" />
@@ -61,7 +62,7 @@
   <rect x="515" y="466" width="40.79" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="437" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="462" font-size="16" fill="#96ead3" text-anchor="middle">15.63× faster</text>
-  <rect x="55" y="502" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="502" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="553" font-size="19" fill="#e5e9ea" text-anchor="start">Stall detection</text>
   <text class="mono" x="252" y="540" font-size="15" fill="#929ca4" text-anchor="start">Blind timeout (300 s)</text>
   <rect x="515" y="531" width="408.06" height="8" rx="4" fill="#929ca4" />
@@ -69,7 +70,7 @@
   <rect x="515" y="557" width="224.05" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="528" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="553" font-size="16" fill="#96ead3" text-anchor="middle">833× faster</text>
-  <rect x="55" y="593" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="593" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="644" font-size="19" fill="#e5e9ea" text-anchor="start">16-worker barrier</text>
   <text class="mono" x="252" y="631" font-size="15" fill="#929ca4" text-anchor="start">Sequential (6492.16 ms)</text>
   <rect x="515" y="622" width="303.18" height="8" rx="4" fill="#929ca4" />
@@ -77,7 +78,7 @@
   <rect x="515" y="648" width="228.17" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="619" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="644" font-size="16" fill="#96ead3" text-anchor="middle">15.51× throughput</text>
-  <rect x="55" y="684" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="684" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="735" font-size="19" fill="#e5e9ea" text-anchor="start">Tracked rollback</text>
   <text class="mono" x="252" y="722" font-size="15" fill="#929ca4" text-anchor="start">Prior run (400.3 ms)</text>
   <rect x="515" y="713" width="226.95" height="8" rx="4" fill="#929ca4" />
@@ -85,7 +86,7 @@
   <rect x="515" y="739" width="161.05" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="710" width="178.00" height="39" rx="19" fill="#1b3530" />
   <text class="ui" x="1056" y="735" font-size="16" fill="#96ead3" text-anchor="middle">SHA-256 matched</text>
-  <rect x="55" y="775" width="1090.00" height="1" rx="0" fill="#323638" />
+  <rect x="55" y="775" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="826" font-size="19" fill="#e5e9ea" text-anchor="start">Local install</text>
   <text class="mono" x="252" y="813" font-size="15" fill="#929ca4" text-anchor="start">Compile (5992 ms)</text>
   <rect x="515" y="804" width="300.99" height="8" rx="4" fill="#929ca4" />
