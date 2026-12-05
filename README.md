@@ -78,7 +78,7 @@ astra-bridge send --no-wait --chat readme-ui 'Review the README examples.'
 
 MCP clients can register or list aliases through `astra_chats`, queue with `astra_send` (`chat` and `no_wait`), and consume a completion with `astra_next`. State lives in `~/.astra-bridge/{chats,jobs}.json`. Set `ASTRA_BRIDGE_HOME` for an isolated registry and reply directory.
 
-With simulated 150 ms and 1,200 ms workers, the waiting `next` process exited 3.76 ms after fast-file publication (20-trial median). First completion took 159.15 ms against 1208.34 ms for the all-replies barrier (7.59× paired turnaround).
+With simulated 150 ms and 1,200 ms workers, the waiting `next` process exited 2.79 ms after fast-file publication (20-trial median). First completion took 158.00 ms against 1209.08 ms for the all-replies barrier (7.64× paired turnaround).
 
 On a current source install, use `astra-bridge chats discover -n 10 --json` to find recent thread IDs, names, timestamps, and registered aliases. For a sequence of completions, launch one persistent consumer:
 
@@ -88,7 +88,7 @@ astra-bridge watch --jsonl --count 20 -t 90
 
 The stream can start empty. Each flushed line contains `event`, `alias`, `thread_id`, `reply_file`, `reply`, and `remaining` (the number of unclaimed jobs). Omit `--count` and `-t` to keep listening indefinitely. Concurrent watchers and `next` consumers share claims.
 
-Across 20 completions, median rename-to-line delivery was **1.242 ms**. A fresh `next` process with a ready reply took **11.955 ms** from launch to exit. A real one-second poller took **500.292 ms** from rename to observation.
+Across 20 completions, median rename-to-line delivery was **0.832 ms**. A fresh `next` process with a ready reply took **13.631 ms** from launch to exit. A real one-second poller took **499.542 ms** from rename to observation.
 
 <a name="mcp"></a>
 
@@ -132,7 +132,7 @@ Run `./scripts/bench.sh 20` against the source-built CLI to reproduce this local
 | Dimension | Measured result | Comparison |
 | --- | --- | --- |
 | Wakeup | 2.04 ms median · 0.74 ms min · 4.03 ms p95 | 245× against the polling baseline |
-| Multi-chat delivery | 3.76 ms median from rename to waiting `next` exit · 1.242 ms to a persistent JSONL line | Fresh `next` launch through exit with an already-ready reply: 11.955 ms. Measured one-second polling: 500.292 ms. |
+| Multi-chat delivery | 2.79 ms median from rename to waiting `next` exit · 0.832 ms to a persistent JSONL line | Fresh `next` launch through exit with an already-ready reply: 13.631 ms. Measured one-second polling: 499.542 ms. |
 | Composability | 0.444 ms median for a status call over one initialized MCP connection | 6.934 ms median per fresh status CLI process · 15.63× over 100 calls each |
 | Reliability | 360 ms to detect a stall · active-edit test completed | 833× against a configured 300 s blind timeout |
 | Throughput | 16 workers in 418.51 ms parallel vs 6492.16 ms sequential · 1.77 ms from last rename to exit | 15.51× at 16 workers · 3.87× at four (419.76 ms vs 1625.72 ms) |

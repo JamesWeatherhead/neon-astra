@@ -40,20 +40,20 @@
   <text class="ui" x="1056" y="189" font-size="16" fill="#96ead3" text-anchor="middle">245× faster</text>
   <rect x="55" y="229" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="280" font-size="19" fill="#e5e9ea" text-anchor="start">Waiting next</text>
-  <text class="mono" x="252" y="267" font-size="15" fill="#929ca4" text-anchor="start">Prior run (9.16 ms)</text>
-  <rect x="515" y="258" width="123.60" height="8" rx="4" fill="#929ca4" />
-  <text class="mono" x="252" y="293" font-size="15" fill="#80dfc4" text-anchor="start">This run (3.76 ms)</text>
-  <rect x="515" y="284" width="99.24" height="8" rx="4" fill="#80dfc4" />
+  <text class="mono" x="252" y="267" font-size="15" fill="#929ca4" text-anchor="start">Prior run (3.76 ms)</text>
+  <rect x="515" y="258" width="99.24" height="8" rx="4" fill="#929ca4" />
+  <text class="mono" x="252" y="293" font-size="15" fill="#80dfc4" text-anchor="start">This run (2.79 ms)</text>
+  <rect x="515" y="284" width="91.07" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="255" width="178.00" height="39" rx="19" fill="#1b3530" />
-  <text class="ui" x="1056" y="280" font-size="16" fill="#96ead3" text-anchor="middle">Prior / latest: 2.44×</text>
+  <text class="ui" x="1056" y="280" font-size="16" fill="#96ead3" text-anchor="middle">Prior / latest: 1.35×</text>
   <rect x="55" y="320" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="371" font-size="19" fill="#e5e9ea" text-anchor="start">Persistent watch</text>
-  <text class="mono" x="252" y="358" font-size="15" fill="#929ca4" text-anchor="start">Cold next (11.955 ms)</text>
-  <rect x="515" y="349" width="130.89" height="8" rx="4" fill="#929ca4" />
-  <text class="mono" x="252" y="384" font-size="15" fill="#80dfc4" text-anchor="start">JSONL (1.242 ms)</text>
-  <rect x="515" y="375" width="68.93" height="8" rx="4" fill="#80dfc4" />
+  <text class="mono" x="252" y="358" font-size="15" fill="#929ca4" text-anchor="start">Cold next (13.631 ms)</text>
+  <rect x="515" y="349" width="134.48" height="8" rx="4" fill="#929ca4" />
+  <text class="mono" x="252" y="384" font-size="15" fill="#80dfc4" text-anchor="start">JSONL (0.832 ms)</text>
+  <rect x="515" y="375" width="57.97" height="8" rx="4" fill="#80dfc4" />
   <rect x="967" y="346" width="178.00" height="39" rx="19" fill="#1b3530" />
-  <text class="ui" x="1056" y="371" font-size="16" fill="#96ead3" text-anchor="middle">9.62× faster</text>
+  <text class="ui" x="1056" y="371" font-size="16" fill="#96ead3" text-anchor="middle">16.38× faster</text>
   <rect x="55" y="411" width="1090.00" height="1" rx="0" fill="#2c2d2e" />
   <text class="ui" x="55" y="462" font-size="19" fill="#e5e9ea" text-anchor="start">Persistent MCP</text>
   <text class="mono" x="252" y="449" font-size="15" fill="#929ca4" text-anchor="start">Cold CLI (6.934 ms)</text>
