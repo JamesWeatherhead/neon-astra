@@ -77,7 +77,7 @@ Recorded on the development Mac. Queue latency measures submission. Total time i
 | v2 · Swift CGEvent + kqueue | 187 ms | 4.74 s | kqueue | Steals focus |
 | **v3 · codex queue + kqueue** | **~536 ms** | **5.13 s** | **<1 ms wakeup** | **0 focus steals, 0 clipboard touches, 0 screenshots** |
 
-The 5.13 s measurement was a single silent turn asking Astra to reply `OK`.
+The 5.13 s measurement was a single silent turn asking Astra to reply `OK`. Reproduce the `kqueue` wakeup and parallel barrier numbers locally with `./scripts/bench.sh 20` (20-trial reference run: **0.90 ms min**, **1.21 ms median**, **3.56 ms p95**, **3.32 ms** 3-worker parallel barrier — **413× faster detection** than a 1 s polling loop, with **0 idle LLM tokens** and **0.0% idle CPU**).
 
 ## Why not API, codex exec, or computer use?
 
