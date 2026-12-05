@@ -233,18 +233,22 @@ final class Report {
     let since = Date()
     var data: Object
     let machine: Bool
-    init(_ command: String, machine: Bool) {
+    let directOutput: Bool
+    var emitted = false
+    init(_ command: String, machine: Bool, directOutput: Bool = false) {
         self.machine = machine
+        self.directOutput = directOutput
         data = ["ok": true, "command": command, "thread_id": null, "reply": null, "replies": [Object](),
                 "queue_ms": null, "checkpoint": null, "workspace": null]
     }
-    func line(_ s: String) { if !machine { print(s); fflush(stdout) } }
+    func line(_ s: @autoclosure () -> String) { if !machine { print(s()); fflush(stdout) } }
     func workspace(_ dir: String) {
         let w = Workspace(dir, since: since)
         data["workspace"] = w.object
         line("\n=== WORKSPACE CHANGES ===\n" + w.text)
     }
     func finish(_ error: Error? = nil) {
+        if emitted && error == nil { return }
         if let error {
             data["ok"] = false
             data["error"] = error.localizedDescription
@@ -449,12 +453,15 @@ struct RegistryFile<Row: Codable> {
 
     // Create the replacement beside the registry so publication is one rename.
     // mkstemp creates a private inode. No reader can observe a partial encoding.
-    func replace(with bytes: Data) throws {
-        var template = (url.path + ".XXXXXX").utf8CString
+    func replace(with bytes: Data, at destination: String? = nil) throws {
+        let target = destination ?? url.path
+        var template = (target + ".XXXXXX").utf8CString
         let fd = template.withUnsafeMutableBufferPointer { mkstemp($0.baseAddress!) }
         guard fd >= 0 else { throw Failure("cannot create registry replacement") }
         let path = template.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        defer { close(fd); unlink(path) }
+        defer { close(fd) }
+        var published = false
+        defer { if !published { unlink(path) } }
         try bytes.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
             var offset = 0
             while offset < buffer.count {
@@ -464,20 +471,31 @@ struct RegistryFile<Row: Codable> {
                 offset += n
             }
         }
-        guard rename(path, url.path) == 0 else { throw Failure("cannot publish registry replacement") }
+        guard rename(path, target) == 0 else { throw Failure("cannot publish registry replacement") }
+        published = true
     }
 
-    func locked<T>(_ body: () throws -> T) throws -> T {
+    func openLock() throws -> Int32 {
         var lock = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         if lock < 0 && errno == ENOENT {
             try fm.createDirectory(at: bridgeHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             lock = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         }
         guard lock >= 0 else { throw Failure("cannot open " + name + " lock") }
+        return lock
+    }
+
+    func locked<T>(_ body: () throws -> T) throws -> T {
+        let lock = try openLock()
         defer { close(lock) }
+        return try locked(using: lock, body)
+    }
+
+    func locked<T>(using lock: Int32, _ body: () throws -> T) throws -> T {
         while flock(lock, LOCK_EX) != 0 {
             if errno != EINTR { throw Failure("cannot lock " + name) }
         }
+        defer { _ = flock(lock, LOCK_UN) }
         try finishPendingRename()
         return try body()
     }
@@ -518,8 +536,10 @@ private struct RenameIntent: Codable {
 }
 private let renameJournal = RegistryFile<RenameIntent>(name: ".pending-rename")
 
+private let renameJournalPath = renameJournal.url.path
+
 private func finishPendingRename() throws {
-    if access(renameJournal.url.path, F_OK) != 0 {
+    if access(renameJournalPath, F_OK) != 0 {
         guard errno == ENOENT else { throw Failure("cannot inspect pending rename") }
         return
     }
@@ -634,17 +654,122 @@ func manageChats(_ o: Options, report: Report) throws {
     }
 }
 
+// Registry writers replace the inode under jobs.lock. Also compare timestamps
+// and length for clients that update an existing inode between notifications.
+private struct FileVersion: Equatable {
+    let device: dev_t, inode: ino_t, size: off_t
+    let modifiedSeconds: Int, modifiedNanos: Int, changedSeconds: Int, changedNanos: Int
+    init?(_ path: String) {
+        var st = stat()
+        guard stat(path, &st) == 0 else { return nil }
+        device = st.st_dev; inode = st.st_ino; size = st.st_size
+        modifiedSeconds = st.st_mtimespec.tv_sec; modifiedNanos = st.st_mtimespec.tv_nsec
+        changedSeconds = st.st_ctimespec.tv_sec; changedNanos = st.st_ctimespec.tv_nsec
+    }
+}
+
+// Length in bytes of a UTF-8 newline immediately before end.
+private func newlineWidth(_ bytes: UnsafeBufferPointer<UInt8>, _ end: Int) -> Int {
+    guard end > 0 else { return 0 }
+    switch bytes[end-1] {
+    case 10...13: return 1
+    case 0x85 where end >= 2 && bytes[end-2] == 0xc2: return 2
+    case 0xa8, 0xa9:
+        return end >= 3 && bytes[end-3] == 0xe2 && bytes[end-2] == 0x80 ? 3 : 0
+    default: return 0
+    }
+}
+
+private struct StreamLine {
+    private var bytes: [UInt8] = []
+    private static let hex = Array("0123456789abcdef".utf8)
+    init() { bytes.reserveCapacity(4096) }
+
+    private mutating func appendString(_ value: String?) {
+        guard let value else { bytes.append(contentsOf: "null".utf8); return }
+        bytes.append(34)
+        for byte in value.utf8 {
+            switch byte {
+            case 34, 92: bytes.append(92); bytes.append(byte)
+            case 0..<32:
+                bytes.append(contentsOf: "\\u00".utf8)
+                bytes.append(Self.hex[Int(byte >> 4)])
+                bytes.append(Self.hex[Int(byte & 15)])
+            default: bytes.append(byte)
+            }
+        }
+        bytes.append(34)
+    }
+
+    private mutating func appendReply(_ job: TrackedJob, _ reply: String) {
+        appendString(job.alias)
+        bytes.append(contentsOf: #","thread_id":"#.utf8)
+        appendString(job.thread_id)
+        bytes.append(contentsOf: #","reply_file":"#.utf8)
+        appendString(job.reply_file)
+        bytes.append(contentsOf: #","reply":"#.utf8)
+        appendString(reply)
+    }
+
+    mutating func emit(_ job: TrackedJob, reply: String, remaining: Int) throws {
+        bytes.removeAll(keepingCapacity: true)
+        bytes.append(contentsOf: #"{"event":"reply","alias":"#.utf8)
+        appendReply(job, reply)
+        bytes.append(contentsOf: #","remaining":"#.utf8)
+        bytes.append(contentsOf: String(remaining).utf8)
+        try finish()
+    }
+
+    mutating func emitNext(_ job: TrackedJob, reply: String, labels: [String], report: Report) throws {
+        bytes.removeAll(keepingCapacity: true)
+        bytes.append(contentsOf: #"{"ok":true,"command":"#.utf8)
+        appendString(report.data["command"] as? String)
+        bytes.append(contentsOf: #","alias":"#.utf8)
+        appendReply(job, reply)
+        bytes.append(contentsOf: #","remaining_count":"#.utf8)
+        bytes.append(contentsOf: String(labels.count).utf8)
+        bytes.append(contentsOf: #","remaining_aliases":["#.utf8)
+        for (index, label) in labels.enumerated() {
+            if index > 0 { bytes.append(44) }
+            appendString(label)
+        }
+        bytes.append(contentsOf: #"],"elapsed_ms":"#.utf8)
+        bytes.append(contentsOf: String((uptime() - report.start) * 1000).utf8)
+        try finish()
+        report.emitted = true
+    }
+
+    private mutating func finish() throws {
+        bytes.append(contentsOf: "}\n".utf8)
+        try bytes.withUnsafeBytes { raw in
+            var offset = 0
+            repeat {
+                let n = Darwin.write(STDOUT_FILENO, raw.baseAddress! + offset, raw.count-offset)
+                if n < 0 && errno == EINTR { continue }
+                guard n > 0 else { throw Failure("cannot write reply to stdout") }
+                offset += n
+            } while offset < raw.count
+        }
+    }
+}
+
 // A directory event identifies a vnode, not the changed filename. Probe only
 // registered paths in that directory. In-place writes to partial replies have
 // their own vnode watch; register it before reading to close the append race.
 final class TrackedReplies {
     let queue: Int32
+    let lock: Int32
     let home = bridgeHome.path
     let registry = jobsFile.url.path
+    let stage = bridgeHome.appendingPathComponent(".jobs-claim.tmp").path
     var descriptors: [String: Int32] = [:]
     var names: [Int32: String] = [:]
     var jobs: [TrackedJob] = []
-    var snapshot = Data()
+    private var stagedVersion: FileVersion?
+    private var version: FileVersion?
+    private let scratch = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: 8192)
+    private let marker = Array(doneSentinel.utf8)
+    private var output = StreamLine()
     var encodedRows: [String: Data] = [:]
     var groups: [String: [TrackedJob]] = [:]
     var partial: Set<String> = []
@@ -654,10 +779,13 @@ final class TrackedReplies {
     var roots: Set<String> = []
 
     init() throws {
+        lock = try jobsFile.openLock()
         queue = kqueue()
-        guard queue >= 0 else { throw Failure("cannot open selector kqueue") }
+        guard queue >= 0 else { close(lock); throw Failure("cannot open selector kqueue") }
     }
     deinit {
+        scratch.deallocate()
+        close(lock)
         for fd in descriptors.values { close(fd) }
         close(queue)
     }
@@ -689,8 +817,20 @@ final class TrackedReplies {
         if registryReplaced() { detach(registry) }
         _ = try attach(registry, flags: O_EVTONLY, optional: true)
         let previous = Set(jobs.map(\.id))
-        snapshot = try jobsFile.locked { try jobsFile.bytes() }
-        jobs = try JSONDecoder().decode([TrackedJob].self, from: snapshot)
+        let snapshot = try jobsFile.locked(using: lock) {
+            version = FileVersion(registry)
+            let bytes = try jobsFile.bytes()
+            let rows = try JSONDecoder().decode([TrackedJob].self, from: bytes)
+            // Prepare the oldest pending job's successor registry before sleeping.
+            // The fixed private slot is bounded even if a selector is killed.
+            stagedVersion = nil
+            if !rows.isEmpty {
+                try jobsFile.replace(with: JSONEncoder().encode(Array(rows.dropFirst())), at: stage)
+                stagedVersion = FileVersion(stage)
+            }
+            return rows
+        }
+        jobs = snapshot
         encodedRows = try Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, try JSONEncoder().encode($0)) })
         let active = Set(jobs.map(\.reply_file))
         for path in partial.subtracting(active) { detach(path); partial.remove(path) }
@@ -712,15 +852,18 @@ final class TrackedReplies {
         }
     }
 
-    // Move Codable work off the wakeup path. Compare exact registry bytes under
+    // Move Codable work off the wakeup path. Check the registry generation under
     // the writer lock; if another writer won, merge against its latest version.
     func claim(_ job: TrackedJob) throws -> (TrackedJob, [TrackedJob])? {
-        try jobsFile.locked {
-            let latest = try jobsFile.bytes()
-            let unchanged = latest == snapshot
-            var rows = try unchanged ? jobs : JSONDecoder().decode([TrackedJob].self, from: latest)
+        try jobsFile.locked(using: lock) {
+            let unchanged = version != nil && FileVersion(registry) == version
+            var rows = try unchanged ? jobs : JSONDecoder().decode([TrackedJob].self, from: jobsFile.bytes())
             guard let i = rows.firstIndex(where: { $0.id == job.id }) else { return nil }
             let claimed = rows.remove(at: i)
+            if unchanged, i == 0, let stagedVersion, FileVersion(stage) == stagedVersion,
+               rename(stage, registry) == 0 {
+                return (claimed, rows)
+            }
             if unchanged {
                 var data = Data([0x5b]) // [
                 for (index, row) in rows.enumerated() {
@@ -739,35 +882,60 @@ final class TrackedReplies {
     // Most handoffs arrive by atomic rename. Read those without installing a
     // file-level subscription; only a partial handoff needs an append watcher.
     func readReply(_ fd: Int32, path: String) throws -> String? {
-        var prefix = [UInt8](repeating: 0, count: 1024)
-        let n = pread(fd, &prefix, prefix.count, 0)
-        guard n >= 0 else { throw Failure("cannot read reply: " + path) }
-        if n < prefix.count { return cleanedReply(Data(prefix.prefix(n))) }
-
-        var file = stat()
-        guard fstat(fd, &file) == 0, file.st_mode & S_IFMT == S_IFREG else { throw Failure("expected regular reply: " + path) }
-        let size = Int(file.st_size)
-        guard size >= prefix.count else { return nil }
-        var tail = [UInt8](repeating: 0, count: 128)
-        let tailSize = tail.count
-        let got = pread(fd, &tail, tailSize, off_t(size - tailSize))
-        guard got == tailSize else { return nil }
-        let trimmed = tail.reversed().drop(while: { $0 == 10 || $0 == 13 })
-        if trimmed.count >= doneSentinel.utf8.count, let last = trimmed.first, last < 128,
-           !trimmed.starts(with: doneSentinel.utf8.reversed()) { return nil }
-        var data = Data(count: size)
-        let bytesRead = try data.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Int in
-            var offset = 0
-            while offset < size {
-                let count = pread(fd, buffer.baseAddress! + offset, size-offset, off_t(offset))
-                if count < 0 && errno == EINTR { continue }
-                guard count >= 0 else { throw Failure("cannot read reply: " + path) }
-                if count == 0 { break }
-                offset += count
+        let size = lseek(fd, 0, SEEK_END)
+        guard size >= 0 else { throw Failure("expected a seekable reply: " + path) }
+        let bytes = UnsafeBufferPointer(scratch)
+        var end = Int(size)
+        while end >= marker.count {
+            let start = max(0, end - bytes.count)
+            guard lseek(fd, off_t(start), SEEK_SET) >= 0 else { throw Failure("cannot seek reply: " + path) }
+            let wanted = end - start
+            var n = 0
+            while n < wanted {
+                let got = Darwin.read(fd, scratch.baseAddress! + n, wanted - n)
+                if got < 0 && errno == EINTR { continue }
+                guard got >= 0 else { throw Failure("cannot read reply: " + path) }
+                if got == 0 { return nil }
+                n += got
             }
-            return offset
+            // Preserve enough overlap for the full marker and a multibyte newline.
+            let overlap = marker.count + 3
+            var stop = n
+            while stop > 0 && (start == 0 || stop > overlap) {
+                let width = newlineWidth(bytes, stop)
+                if width == 0 { break }
+                stop -= width
+            }
+            if start > 0 && stop <= overlap {
+                end = start + stop
+                continue
+            }
+            let at = stop - marker.count
+            guard at >= 0, (at == 0 || newlineWidth(bytes, at) > 0),
+                  marker.withUnsafeBytes({ memmem(bytes.baseAddress! + at, marker.count,
+                                                   $0.baseAddress!, $0.count) }) != nil else { return nil }
+            // Payload materialization begins only after the terminal marker is confirmed.
+            if start == 0 {
+                guard let text = String(validating: bytes.prefix(at), as: UTF8.self) else { return nil }
+                return text.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let payloadSize = start + at
+            var data = Data(count: payloadSize)
+            let readSize = try data.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) -> Int in
+                var offset = 0
+                while offset < payloadSize {
+                    let got = pread(fd, raw.baseAddress! + offset, payloadSize-offset, off_t(offset))
+                    if got < 0 && errno == EINTR { continue }
+                    guard got >= 0 else { throw Failure("cannot read reply: " + path) }
+                    if got == 0 { break }
+                    offset += got
+                }
+                return offset
+            }
+            guard readSize == payloadSize, let text = String(data: data, encoding: .utf8) else { return nil }
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        return bytesRead == size ? cleanedReply(data) : nil
+        return nil
     }
 
     func probe(_ job: TrackedJob) throws {
@@ -812,17 +980,19 @@ final class TrackedReplies {
         var delivered = 0
         while true {
             let changed = candidates
-            candidates.removeAll(keepingCapacity: true)
+            candidates = []
             for job in changed { try probe(job) }
             for job in changed {
                 guard let reply = completed.removeValue(forKey: job.id) else { continue }
                 guard let (job, outstanding) = try claim(job) else { continue }
-                let labels = Set(outstanding.filter { completed[$0.id] == nil }.map(\.label)).sorted()
                 if streaming {
-                    let event: Object = ["event":"reply","alias":job.alias as Any,"thread_id":job.thread_id,
-                                         "reply_file":job.reply_file,"reply":reply,"remaining":outstanding.count]
-                    print(json(event)); fflush(stdout)
+                    try output.emit(job, reply: reply, remaining: outstanding.count)
                 } else {
+                    let labels = Set(outstanding.filter { completed[$0.id] == nil }.map(\.label)).sorted()
+                    if report.directOutput && report.machine && options.dir == nil && job.dir == nil {
+                        try output.emitNext(job, reply: reply, labels: labels, report: report)
+                        return
+                    }
                     report.data = ["command":report.data["command"] as Any,"ok":true,"alias":job.alias as Any,"thread_id":job.thread_id,
                                    "reply_file":job.reply_file,"reply":reply,"remaining_count":labels.count,"remaining_aliases":labels]
                     report.line(job.label + "\t" + job.thread_id + "\n" + reply)
@@ -863,7 +1033,7 @@ final class TrackedReplies {
             let fd = Int32(event.ident)
             if activity?.watches.values.contains(fd) == true { lastActivity = uptime() }
             guard let path = names[fd] else { continue }
-            if path == registry || (path == home && registryReplaced()) { try reload(options) }
+            if fd == descriptors[registry] || (fd == descriptors[home] && registryReplaced()) { try reload(options) }
             if let group = groups[path] {
                 for job in group where partial.contains(job.reply_file) {
                     // An atomic replacement changes the inode behind the path.
@@ -873,7 +1043,7 @@ final class TrackedReplies {
                         detach(job.reply_file); partial.remove(job.reply_file)
                     }
                 }
-                candidates.append(contentsOf: group)
+                if candidates.isEmpty { candidates = group } else { candidates.append(contentsOf: group) }
             } else if partial.contains(path), let job = jobs.first(where: { $0.reply_file == path }) {
                 candidates.append(job)
             }
@@ -1314,7 +1484,7 @@ guard let command = arguments.first else { print(usage); exit(1) }
 if ["-h","--help"].contains(command) { print(usage); exit(0) }
 if command == "mcp" { serveMCP(); exit(0) }
 let cliArgs = Array(arguments.dropFirst())
-let report = Report(command, machine: cliArgs.prefix(while: { $0 != "--" }).contains("--json"))
+let report = Report(command, machine: cliArgs.prefix(while: { $0 != "--" }).contains("--json"), directOutput: true)
 do {
     try execute(command, Options(command, cliArgs), report)
     report.finish()
