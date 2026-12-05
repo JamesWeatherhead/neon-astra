@@ -311,6 +311,50 @@ print(f"[Multi-chat next]  {trials} paired trials, medians: wake={statistics.med
       f"fast={statistics.median(firsts):.2f}ms, all={statistics.median(lasts):.2f}ms, "
       f"{statistics.median(ratios):.2f}x turnaround; second next delivered slow every time")
 
+# The live watcher starts empty. Register a new path for every completion.
+# A second isolated registry points at the same files, allowing cold next to
+# claim the same workload independently. The poller observes without claiming.
+stream_ms, cold_next_ms, poll_ms = [], [], []
+count = 20
+cold_env = dict(orch_env, ASTRA_BRIDGE_HOME=os.path.join(work_dir, "cold_next"))
+def poll(path, start):
+    tick = start
+    while not path.exists():
+        tick += 1
+        time.sleep(max(0, tick - time.perf_counter()))
+    assert path.read_bytes().endswith(b"<!--DONE-->\n")
+    return time.perf_counter()
+
+with subprocess.Popen(
+    [bin_path, "watch", "--jsonl", "--count", str(count), "-t", "90"],
+    env=orch_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as stream, ThreadPoolExecutor(max_workers=1) as observer:
+    for i in range(count):
+        path = Path(work_dir, f"stream_{i}.md")
+        receipt = orch("send", "--chat", "fast", "--no-wait", "-o", str(path), "test")
+        subprocess.run([bin_path, "send", "--thread", receipt["thread_id"], "--no-wait", "-o", str(path), "test"],
+                       env=cold_env, check=True, capture_output=True, timeout=5)
+        start = time.perf_counter()
+        polling = observer.submit(poll, path, start)
+        # Cover the polling interval evenly with a different phase each trial.
+        stamp = publish(path, start + ((i * 7) % count + .5) / count, str(i))
+        assert select.select([stream.stdout], [], [], 5)[0], "missing stream completion"
+        line = stream.stdout.readline()
+        stream_ms.append((time.perf_counter() - stamp) * 1000)
+        event = json.loads(line)
+        assert event["event"] == "reply" and event["reply_file"] == str(path)
+        assert event["reply"] == f"{i} done" and event["alias"] == "fast" and event["remaining"] == 0
+        # Start a fresh CLI with a ready reply; time launch through exit.
+        cold_start = time.perf_counter()
+        cold_reply = subprocess.check_output([bin_path, "next", "--json"], env=cold_env, timeout=5)
+        cold_next_ms.append((time.perf_counter() - cold_start) * 1000)
+        assert json.loads(cold_reply)["reply"] == event["reply"]
+        poll_ms.append((polling.result(timeout=2) - stamp) * 1000)
+    assert stream.wait(timeout=5) == 0 and stream.stdout.readline() == b""
+stream_med, cold_next_med, poll_med = map(statistics.median, (stream_ms, cold_next_ms, poll_ms))
+print(f"[Persistent watch] {count} events, medians: rename-to-line={stream_med:.3f}ms, "
+      f"cold next launch-to-exit={cold_next_med:.3f}ms ({cold_next_med/stream_med:.2f}x), "
+      f"1s poll={poll_med:.3f}ms ({poll_med/stream_med:.2f}x)")
+
 # ---------------------------------------------------------------------------
 # Dimension 5: Distribution (Prebuilt tarball extract vs swiftc -O compile)
 # ---------------------------------------------------------------------------

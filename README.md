@@ -17,7 +17,7 @@
 <table>
 <tr>
 <td width="33%" valign="top"><strong>Zero desktop impact</strong><br><code>codex queue</code> and shared files mean zero screenshots, focus steals, or clipboard touches.</td>
-<td width="34%" valign="top"><strong>2.39 ms <code>kqueue</code> wakeup</strong><br>Measured 209× faster than one-second polling, with 0 idle LLM tokens and 0.0% idle CPU.</td>
+<td width="34%" valign="top"><strong>2.04 ms <code>kqueue</code> wakeup</strong><br>Measured 245× faster than one-second polling, with 0 idle LLM tokens and 0.0% idle CPU.</td>
 <td width="33%" valign="top"><strong>85 KB native Swift</strong><br>Prebuilt arm64 and x86_64 binaries include stdio MCP, worktree fanout, and Git checkpoints.</td>
 </tr>
 </table>
@@ -71,7 +71,17 @@ The example uses `jq` to route the follow-up to the chat that finished. An agent
 
 MCP clients can register or list aliases through `astra_chats`, queue with `astra_send` (`chat` and `no_wait`), and consume a completion with `astra_next`. State lives in `~/.astra-bridge/{chats,jobs}.json`. Set `ASTRA_BRIDGE_HOME` for an isolated registry and reply directory.
 
-Across 20 paired trials with simulated 150 ms and 1,200 ms workers, median first completion was **165.24 ms** versus **1,217.55 ms** for the all-replies barrier (**7.36×** median paired turnaround). Fast-file publication to selector exit took **9.16 ms** median. A second `next` delivered the slow reply in every trial.
+With simulated 150 ms and 1,200 ms workers, the waiting `next` process exited 3.76 ms after fast-file publication (20-trial median). First completion took 159.15 ms against 1208.34 ms for the all-replies barrier (7.59× paired turnaround).
+
+On a current source install, use `astra-bridge chats discover -n 10 --json` to find recent thread IDs, names, timestamps, and registered aliases. For a sequence of completions, launch one persistent consumer:
+
+```sh
+astra-bridge watch --jsonl --count 20 -t 90
+```
+
+The stream can start empty. Each flushed line contains `event`, `alias`, `thread_id`, `reply_file`, `reply`, and `remaining` (the number of unclaimed jobs). Omit `--count` and `-t` to keep listening indefinitely. Concurrent watchers and `next` consumers share claims.
+
+Across 20 completions, median rename-to-line delivery was **1.242 ms**. A fresh `next` process with a ready reply took **11.955 ms** from launch to exit. A real one-second poller took **500.292 ms** from rename to observation.
 
 <a name="mcp"></a>
 
@@ -108,21 +118,22 @@ If your desktop client cannot find the command, set `command` to the absolute pa
 
 ## Benchmarks
 
-<p align="center"><img src="./assets/benchmark-chart.svg" width="96%" alt="Elapsed times for wakeup, persistent MCP, stall detection, 16-worker joins, rollback, and archive extraction."></p>
+<p align="center"><img src="./assets/benchmark-chart.svg" width="96%" alt="Elapsed times for wakeup, JSONL delivery, persistent MCP, stall detection, 16-worker joins, rollback, and extraction."></p>
 
-Run `./scripts/bench.sh 20` against the source-built CLI to reproduce this local run. Wakeup measures atomic rename through waiter exit across 20 trials. The polling comparison uses the expected 500 ms average delay for a one-second poll.
+Run `./scripts/bench.sh 20` against the source-built CLI to reproduce this local run. Wakeup measures atomic rename through waiter exit across 20 trials. The wakeup row uses the expected 500 ms average delay for a one-second poll. The watch row times a real poller at 20 evenly spaced publication phases.
 
 | Dimension | Measured result | Comparison |
 | --- | --- | --- |
-| Wakeup | 2.39 ms median · 1.36 ms min · 3.05 ms p95 | 209× against the polling baseline |
-| Composability | 0.591 ms median for a status call over one initialized MCP connection | 8.722 ms median per fresh status CLI process · 14.76× over 100 calls each |
-| Reliability | 359 ms to detect a stall · active-edit test completed | 835× against a configured 300 s blind timeout |
-| Throughput | 16 workers in 420.84 ms parallel vs 6484.94 ms sequential · 10.36 ms from last rename to exit | 15.41× at 16 workers · 3.89× at four (418.86 ms vs 1630.00 ms) |
-| Safety | 71.3 ms for checkpoint plus stub queue · 34.5 ms for rollback | SHA-256 matched the original dirty file. Ignored and nested untracked obstructions survived refused restores. |
+| Wakeup | 2.04 ms median · 0.74 ms min · 4.03 ms p95 | 245× against the polling baseline |
+| Multi-chat delivery | 3.76 ms median from rename to waiting `next` exit · 1.242 ms to a persistent JSONL line | Fresh `next` launch through exit with an already-ready reply: 11.955 ms. Measured one-second polling: 500.292 ms. |
+| Composability | 0.444 ms median for a status call over one initialized MCP connection | 6.934 ms median per fresh status CLI process · 15.63× over 100 calls each |
+| Reliability | 360 ms to detect a stall · active-edit test completed | 833× against a configured 300 s blind timeout |
+| Throughput | 16 workers in 418.51 ms parallel vs 6492.16 ms sequential · 1.77 ms from last rename to exit | 15.51× at 16 workers · 3.87× at four (419.76 ms vs 1625.72 ms) |
+| Safety | 81.4 ms for checkpoint plus stub queue · 36.0 ms for rollback | SHA-256 matched the original dirty file. Ignored and nested untracked obstructions survived refused restores. |
 
 The barrier test starts one real `astra-bridge wait` per batch. Each synthetic worker sleeps 400 ms and atomically publishes its own reply. Both arms include waiter startup and exit. Model inference, queue submission, and worktree creation are outside this measurement.
 
-The three-request MCP cold start took 12.50 ms. Extracting a local 87 KiB archive of this build took 6.8 ms, compared with 4227 ms to compile. The published v1.0.0 archive predates these changes.
+The three-request MCP cold start took 12.56 ms. Extracting a local 157 KiB archive of this build took 6.9 ms, compared with 5992 ms to compile. The published v1.0.0 archive predates these changes.
 
 <details><summary>Prototype evolution (v0 → v3)</summary>
 

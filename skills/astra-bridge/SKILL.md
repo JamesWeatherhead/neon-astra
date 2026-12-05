@@ -41,4 +41,14 @@ astra-bridge send --no-wait --chat "$(printf '%s' "$finished" | jq -er .alias)" 
 
 Parse the JSON directly or use `jq` as above. Use `next` for all tracked no-wait sends and `wait --any` for an explicit set. A delivered job leaves the registry. Other ready replies remain available until claimed. Removing or reassigning an alias does not cancel in-flight work. Plain `wait` remains an all-files observer. If `next` reports no pending jobs, dispatch work before calling it again.
 
-Across 20 paired trials with simulated 150 ms and 1,200 ms workers, median first completion was **165.24 ms** versus **1,217.55 ms** for the all-replies barrier (**7.36×** median paired turnaround). Fast-file publication to selector exit took **9.16 ms** median. A second `next` delivered the slow reply in every trial.
+With simulated 150 ms and 1,200 ms workers, the waiting `next` process exited 3.76 ms after fast-file publication (20-trial median). First completion took 159.15 ms against 1208.34 ms for the all-replies barrier (7.59× paired turnaround).
+
+On a current source install, use `astra-bridge chats discover -n 10 --json` to find recent thread IDs, names, timestamps, and registered aliases. For a sequence of completions, launch one persistent consumer:
+
+```sh
+astra-bridge watch --jsonl --count 20 -t 90
+```
+
+The stream can start empty. Each flushed line contains `event`, `alias`, `thread_id`, `reply_file`, `reply`, and `remaining` (the number of unclaimed jobs). Omit `--count` and `-t` to keep listening indefinitely. Concurrent watchers and `next` consumers share claims.
+
+Across 20 completions, median rename-to-line delivery was **1.242 ms**. A fresh `next` process with a ready reply took **11.955 ms** from launch to exit. A real one-second poller took **500.292 ms** from rename to observation.
