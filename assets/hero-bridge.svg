@@ -1,15 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="394" viewBox="0 0 1200 394" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="394" viewBox="0 0 1200 394" role="img" aria-labelledby="title desc">
   <title id="title">Antigravity queues a prompt. Codex returns the reply through kqueue.</title>
+  <desc id="desc">Antigravity keeps focus as it queues a parser review. Codex edits src/parser.swift in the background and writes a reply. The watcher wakes in 0.83 ms with the diff.</desc>
   <defs>
-    <style>.ui{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif}.mono{font-family:'SF Mono',ui-monospace,Menlo,monospace}
-.flow { stroke-dasharray: 5 7; stroke-linecap: round; animation: outbound 1.4s linear infinite; }
-.return { animation-name: inbound; }
-.active { animation: breathe 3s ease-in-out infinite; }
-@keyframes outbound { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -24; } }
-@keyframes inbound { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 24; } }
-@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
-@media (prefers-reduced-motion: reduce) { .flow, .active { animation: none; } }
-</style>
+    <style>
+      .ui { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+      .mono { font-family: 'SF Mono', ui-monospace, Menlo, monospace; }
+
+      /* Static renderers and reduced-motion users see the completed handoff. */
+      .idle, .working, .packet, .sleep { opacity: 0; }
+      .lane { stroke-dasharray: 4 6; stroke-linecap: round; }
+      @media (prefers-reduced-motion: no-preference) {
+        .cue { animation: var(--cue) 10s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+        .command { --cue: dispatch; }
+        .sleep { --cue: queued; }
+        .idle { --cue: idle; }
+        .working { --cue: edit; }
+        .pulse { --cue: heartbeat; }
+        .shimmer { --cue: scan; }
+        .written { --cue: written; }
+        .receipt { --cue: wake; }
+        .outbound { --cue: illuminate-out; }
+        .inbound { --cue: illuminate-in; }
+        .outbound.packet { --cue: send-packet; }
+        .inbound.packet { --cue: return-packet; }
+      }
+      @keyframes dispatch { 0%,100% { opacity: 0; } 8%,94% { opacity: 1; } }
+      @keyframes queued { 0%,6%,100% { opacity: 0; } 16%,70% { opacity: 1; } 74%,99% { opacity: 0; } }
+      @keyframes idle { 0%,32%,100% { opacity: 1; } 34%,97% { opacity: 0; } }
+      @keyframes edit { 0%,34%,60%,100% { opacity: 0; } 38%,57% { opacity: 1; } }
+      @keyframes heartbeat { 34%,47%,60% { opacity: .5; } 40%,53% { opacity: 1; } }
+      @keyframes scan {
+        0%,34% { transform: translateX(-72px); }
+        47% { transform: translateX(52px); }
+        60%,100% { transform: translateX(180px); }
+      }
+      @keyframes written { 0%,60%,97%,100% { opacity: 0; } 63%,94% { opacity: 1; } }
+      @keyframes wake {
+        0%,72%,100% { opacity: 0; transform: translateY(4px); }
+        74%,94% { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes illuminate-out {
+        0%,18%,35%,100% { stroke-opacity: .35; stroke-dashoffset: 0; }
+        22%,32% { stroke-opacity: 1; stroke-dashoffset: -20; }
+      }
+      @keyframes illuminate-in {
+        0%,60%,75%,100% { stroke-opacity: .35; stroke-dashoffset: 0; }
+        64%,72% { stroke-opacity: 1; stroke-dashoffset: 20; }
+      }
+      @keyframes send-packet {
+        0%,18% { opacity: 0; transform: translateX(0); }
+        20% { opacity: 1; }
+        26% { transform: translateX(126px); }
+        32% { opacity: 1; }
+        34%,100% { opacity: 0; transform: translateX(252px); }
+      }
+      @keyframes return-packet {
+        0%,60% { opacity: 0; transform: translateX(0); }
+        62%,72% { opacity: 1; }
+        67% { transform: translateX(-126px); }
+        74%,100% { opacity: 0; transform: translateX(-252px); }
+      }
+      @media (prefers-reduced-motion: reduce) { .cue { animation: none; } }
+    </style>
+    <filter id="glow" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <linearGradient id="shine">
+      <stop stop-color="#81ddc5" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#a6ffe3"/>
+      <stop offset="1" stop-color="#81ddc5" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="progress-track"><rect x="881" y="212" width="180" height="4" rx="2"/></clipPath>
     <filter id="elevation" x="-10%" y="-12%" width="120%" height="130%" color-interpolation-filters="sRGB">
       <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#010409" flood-opacity="0.34" />
     </filter>
@@ -22,7 +83,7 @@
     </g>
   </defs>
   <rect x="22" y="44" width="452" height="286" rx="13" fill="#010409" filter="url(#elevation)" />
-  <rect x="22" y="44" width="452" height="286" rx="13" fill="#070709" stroke="#232328" stroke-width="1" />
+  <rect x="22" y="44" width="452" height="286" rx="13" fill="#070709" stroke="rgba(48,114,229,0.35)" stroke-width="2" />
   <rect x="23" y="45" width="450" height="37" rx="12" fill="#111015" stroke="none" />
   <rect x="23" y="68" width="450" height="14" rx="0" fill="#111015" stroke="none" />
   <path d="M23 82h450" fill="none" stroke="#232328" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
@@ -36,10 +97,17 @@
   <text class="ui" x="34" y="192" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Chats</text>
   <rect x="29" y="203" width="89" height="26" rx="6" fill="#232328" stroke="none" />
   <text class="ui" x="35" y="221" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">Handoff</text>
-  <text class="ui" x="145" y="119" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Conversations</text>
-  <rect x="144" y="143" width="302" height="76" rx="11" fill="#15151a" stroke="#232328" />
-  <text class="mono" x="157" y="171" font-size="16" fill="#81ddc5" text-anchor="start" font-weight="400">$ astra-bridge send</text>
-  <text class="mono" x="157" y="197" font-size="16" fill="#ececea" text-anchor="start" font-weight="400">"Review the parser."</text>
+  <g class="command cue">
+    <rect x="138" y="95" width="322" height="81" rx="11" fill="#15151a" stroke="#232328"/>
+    <text class="mono" x="150" y="120" font-size="13.5" fill="#81ddc5">$ astra-bridge send --chat swift-core</text>
+    <text class="mono" x="150" y="142" font-size="15" fill="#ececea">"Review the parser."</text>
+    <text class="ui sleep cue" x="150" y="163" font-size="12" fill="#a3a3ab">Queued silently · sleeping at 0 tokens</text>
+  </g>
+  <g class="receipt cue">
+    <rect x="138" y="184" width="322" height="54" rx="10" fill="#15151a" stroke="#2b4039"/>
+    <text class="ui" x="150" y="204" font-size="13" fill="#81ddc5">Woke via kqueue · 0.83 ms</text>
+    <text class="mono" x="150" y="225" font-size="15" fill="#ececea">src/parser.swift | 6 <tspan fill="#83e5c8">++++</tspan><tspan fill="#ff958b">--</tspan></text>
+  </g>
   <g transform="translate(138 246)">
     <rect width="322" height="67" rx="15" fill="#111015" stroke="#232328"/>
     <rect x="3" y="3" width="316" height="61" rx="13" fill="#15151a" stroke="#232328"/>
@@ -67,9 +135,18 @@
   <rect x="727" y="84" width="38" height="224" rx="0" fill="#151515" stroke="none" />
   <path d="M738 109l8-7 8 7v9h-6v-6h-4v6h-6z" fill="none" stroke="#b1b3b9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
   <path d="M740 144h13m-13 5h10m-10 5h12" fill="none" stroke="#b1b3b9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="957" cy="132" r="5" fill="#81ddc5" class="active" />
-  <text class="ui" x="957" y="174" font-size="23" fill="#f0f0ef" text-anchor="middle" font-weight="550">Reviewing the parser</text>
-  <text class="ui" x="957" y="203" font-size="15" fill="#b1b3b9" text-anchor="middle" font-weight="400">Working in the background</text>
+  <text class="ui idle cue" x="971" y="168" text-anchor="middle" font-size="17" fill="#a4a5a5">Idle · ready in background</text>
+  <g class="working cue" text-anchor="middle">
+    <circle class="pulse cue" cx="971" cy="125" r="4.5" fill="#83e5c8"/>
+    <text class="ui" x="971" y="161" font-size="23" font-weight="550" fill="#f0f0ef">Reviewing the parser</text>
+    <text class="mono" x="971" y="189" font-size="14" fill="#b1b3b9">Editing src/parser.swift</text>
+    <rect x="881" y="212" width="180" height="4" rx="2" fill="#315047"/>
+    <g clip-path="url(#progress-track)"><rect class="shimmer cue" x="881" y="212" width="72" height="4" fill="url(#shine)"/></g>
+  </g>
+  <g class="written cue" text-anchor="middle">
+    <text class="ui" x="971" y="157" font-size="22" font-weight="550" fill="#83e5c8">✓ Reply written</text>
+    <text class="mono" x="971" y="187" font-size="15" fill="#b1b3b9">&lt;!--DONE--&gt;</text>
+  </g>
   <g transform="translate(781 246)">
     <rect width="380" height="67" rx="14" fill="#343535" stroke="#3c3d3d"/>
     <path d="M13 48h10m-5-5v10" stroke="#fafafa" stroke-width="1.6" stroke-linecap="round"/>
@@ -79,14 +156,19 @@
     <circle cx="360" cy="48" r="12" fill="#fff"/>
     <path d="M355.5 47v3m3-7v11m3-9v7m3-5v2" fill="none" stroke="#161616" stroke-width="1.6" stroke-linecap="round"/>
   </g>
-  <path d="M474 148H726" fill="none" stroke="#83e5c8" stroke-width="2" class="flow" />
-  <path d="M716 142l7 6-7 6" fill="none" stroke="#83e5c8" stroke-width="2" />
-  <rect x="497" y="128" width="206" height="40" rx="20" fill="#15372f" stroke="#377b67" />
-  <text class="mono" x="600" y="154" font-size="17" text-anchor="middle" fill="#83e5c8">codex queue →</text>
-  <path d="M474 209H726" fill="none" stroke="#93bcff" stroke-width="2" class="flow return" />
-  <path d="M484 203l-7 6 7 6" fill="none" stroke="#93bcff" stroke-width="2" />
-  <rect x="497" y="189" width="206" height="40" rx="20" fill="#1b2e49" stroke="#3c5e88" />
-  <text class="mono" x="600" y="215" font-size="17" text-anchor="middle" fill="#93bcff">← watch · 0.832 ms</text>
+  <!-- Packets travel along the lower edge of each pill, clear of its label. -->
+  <path class="lane outbound cue" d="M474 166h252" fill="none" stroke="#83e5c8" stroke-width="2"/>
+  <rect class="outbound cue" x="497" y="128" width="206" height="38" rx="19" fill="#15372f" stroke="#83e5c8"/>
+  <text class="mono" x="600" y="153" font-size="17" text-anchor="middle" fill="#83e5c8">codex queue →</text>
+  <g class="packet outbound cue" fill="#83e5c8">
+    <circle cx="474" cy="166" r="6" filter="url(#glow)"/><circle cx="474" cy="166" r="3.3"/>
+  </g>
+  <path class="lane inbound cue" d="M474 227h252" fill="none" stroke="#93bcff" stroke-width="2"/>
+  <rect class="inbound cue" x="497" y="189" width="206" height="38" rx="19" fill="#1b2e49" stroke="#93bcff"/>
+  <text class="mono" x="600" y="214" font-size="17" text-anchor="middle" fill="#93bcff">← watch · 0.83 ms</text>
+  <g class="packet inbound cue" fill="#93bcff">
+    <circle cx="726" cy="227" r="6" filter="url(#glow)"/><circle cx="726" cy="227" r="3.3"/>
+  </g>
   <rect x="425" y="335" width="350" height="31" rx="15.5" filter="url(#pill-shadow)" fill="#161b22" stroke="#30363d" />
   <text class="ui" x="600" y="357" font-size="16" text-anchor="middle" fill="#bdc4ca">0 screenshots · 0 focus steals · 0 idle tokens</text>
 </svg>
