@@ -106,12 +106,23 @@ func git(_ dir: String, _ args: [String]) throws -> String {
     return output
 }
 
+enum Effort: String, Codable, CaseIterable {
+    case low, medium, high, xhigh
+
+    static func parse(_ value: String) throws -> Effort {
+        guard let effort = Effort(rawValue: value) else { throw Failure("effort must be low, medium, high or xhigh") }
+        return effort
+    }
+}
+
 struct Options {
     var dir: String?
     var threads: [String] = []
     var tasks: [String] = []
     var operands: [String] = []
-    var chat: String?
+    var aliases: [String] = []
+    var model: String?
+    var effort: Effort?
     var role = ""
     var any = false
     var count: Int?
@@ -141,7 +152,9 @@ struct Options {
             let arg = args[index]
             switch arg {
             case "--": operands += args.dropFirst(index + 1); return
-            case "--chat" where command == "send": chat = try value()
+            case "--chat" where ["send","fanout"].contains(command): aliases.append(try value())
+            case "--model" where ["send","fanout","chats"].contains(command): model = try value()
+            case "--effort" where ["send","fanout","chats"].contains(command): effort = try Effort.parse(value())
             case "--role" where command == "chats": role = try value()
             case "--any" where command == "wait": any = true
             case "--jsonl" where command == "watch": jsonl = true
@@ -431,7 +444,7 @@ struct RegistryFile<Row: Codable> {
     init(name: String) {
         self.name = name
         url = bridgeHome.appendingPathComponent(name + ".json")
-        lockPath = bridgeHome.appendingPathComponent(name + ".lock").path
+        lockPath = bridgeHome.appendingPathComponent("jobs.lock").path
     }
 
     // Create the replacement beside the registry so publication is one rename.
@@ -465,6 +478,7 @@ struct RegistryFile<Row: Codable> {
         while flock(lock, LOCK_EX) != 0 {
             if errno != EINTR { throw Failure("cannot lock " + name) }
         }
+        try finishPendingRename()
         return try body()
     }
 
@@ -485,14 +499,51 @@ struct RegistryFile<Row: Codable> {
 }
 
 struct NamedChat: Codable {
-    let alias: String, thread_id: String, role: String, dir: String?
+    var alias: String
+    let thread_id: String, role: String, dir: String?, model: String?, effort: Effort?
 }
 struct TrackedJob: Codable {
-    let id: String, alias: String?, thread_id: String, reply_file: String, dir: String?, started_at: Double
+    var alias: String?
+    let id: String, thread_id: String, reply_file: String, dir: String?, started_at: Double
     var label: String { alias ?? thread_id }
 }
 let chatsFile = RegistryFile<NamedChat>(name: "chats")
 let jobsFile = RegistryFile<TrackedJob>(name: "jobs")
+
+// Both registries use the same writer lock. A rename intent is replayed before
+// any subsequent registry operation if the process stops between replacements.
+private struct RenameIntent: Codable {
+    let chats: [NamedChat]
+    let jobs: [TrackedJob]
+}
+private let renameJournal = RegistryFile<RenameIntent>(name: ".pending-rename")
+
+private func finishPendingRename() throws {
+    if access(renameJournal.url.path, F_OK) != 0 {
+        guard errno == ENOENT else { throw Failure("cannot inspect pending rename") }
+        return
+    }
+    let intent = try JSONDecoder().decode(RenameIntent.self, from: renameJournal.bytes())
+    try chatsFile.replace(with: JSONEncoder().encode(intent.chats))
+    try jobsFile.replace(with: JSONEncoder().encode(intent.jobs))
+    try fm.removeItem(at: renameJournal.url)
+}
+
+private func renameChat(from old: String, to new: String) throws {
+    guard !new.isEmpty, !new.contains(where: { $0.isWhitespace }) else { throw Failure("expected a single-word alias") }
+    try chatsFile.locked {
+        var chats = try JSONDecoder().decode([NamedChat].self, from: chatsFile.bytes())
+        guard let i = chats.firstIndex(where: { $0.alias == old }) else { throw Failure("unknown alias: " + old) }
+        if old == new { return }
+        guard !chats.contains(where: { $0.alias == new }) else { throw Failure("alias already exists: " + new) }
+        var jobs = try JSONDecoder().decode([TrackedJob].self, from: jobsFile.bytes())
+        chats[i].alias = new
+        for i in jobs.indices where jobs[i].alias == old { jobs[i].alias = new }
+        let intent = RenameIntent(chats: chats, jobs: jobs)
+        try renameJournal.replace(with: JSONEncoder().encode(intent))
+        try finishPendingRename()
+    }
+}
 
 func cleanedReply(_ bytes: Data) -> String? {
     guard let content = String(data: bytes, encoding: .utf8) else { return nil }
@@ -532,7 +583,14 @@ func untrack(_ id: String) throws -> Bool {
 
 func manageChats(_ o: Options, report: Report) throws {
     let args = o.operands
+    if (o.model != nil || o.effort != nil) && args.first != "add" {
+        throw Failure("chat defaults belong on chats add")
+    }
     switch args.first {
+    case "rename" where args.count == 3:
+        try renameChat(from: args[1], to: args[2])
+        report.data["alias"] = args[2]
+        report.line("Renamed " + args[1] + " to " + args[2])
     case "add" where args.count == 3:
         let alias = args[1]
         guard !alias.isEmpty, !alias.contains(where: { $0.isWhitespace || $0.isNewline }),
@@ -540,7 +598,7 @@ func manageChats(_ o: Options, report: Report) throws {
             throw Failure("expected a single-word alias, thread UUID and one-line role")
         }
         if let dir = o.dir { _ = try requireDirectory(dir) }
-        let chat = NamedChat(alias: alias, thread_id: args[2], role: o.role, dir: o.dir)
+        let chat = NamedChat(alias: alias, thread_id: args[2], role: o.role, dir: o.dir, model: o.model, effort: o.effort)
         try chatsFile.access { rows in
             rows.removeAll { $0.alias == alias }
             rows.append(chat)
@@ -570,7 +628,7 @@ func manageChats(_ o: Options, report: Report) throws {
         report.data["chats"] = try chatsFile.read().sorted { $0.alias < $1.alias }.map { chat -> Object in
             let status = running.contains(chat.thread_id) ? "running" : tracked.contains(chat.thread_id) ? "done" : "idle"
             report.line([chat.alias, status, chat.role].filter { !$0.isEmpty }.joined(separator: "\t"))
-            return ["alias":chat.alias, "thread_id":chat.thread_id, "role":chat.role, "dir":chat.dir as Any, "status":status]
+            return ["alias":chat.alias, "thread_id":chat.thread_id, "role":chat.role, "dir":chat.dir as Any, "model":chat.model as Any, "effort":chat.effort?.rawValue as Any, "status":status]
         }
     default: throw Failure("use chats discover, chats list, chats add <alias> <thread_id> or chats rm <alias>")
     }
@@ -656,13 +714,13 @@ final class TrackedReplies {
 
     // Move Codable work off the wakeup path. Compare exact registry bytes under
     // the writer lock; if another writer won, merge against its latest version.
-    func claim(_ job: TrackedJob) throws -> [TrackedJob]? {
+    func claim(_ job: TrackedJob) throws -> (TrackedJob, [TrackedJob])? {
         try jobsFile.locked {
             let latest = try jobsFile.bytes()
             let unchanged = latest == snapshot
             var rows = try unchanged ? jobs : JSONDecoder().decode([TrackedJob].self, from: latest)
             guard let i = rows.firstIndex(where: { $0.id == job.id }) else { return nil }
-            rows.remove(at: i)
+            let claimed = rows.remove(at: i)
             if unchanged {
                 var data = Data([0x5b]) // [
                 for (index, row) in rows.enumerated() {
@@ -674,7 +732,7 @@ final class TrackedReplies {
             } else {
                 try jobsFile.replace(with: JSONEncoder().encode(rows))
             }
-            return rows
+            return (claimed, rows)
         }
     }
 
@@ -758,7 +816,7 @@ final class TrackedReplies {
             for job in changed { try probe(job) }
             for job in changed {
                 guard let reply = completed.removeValue(forKey: job.id) else { continue }
-                guard let outstanding = try claim(job) else { continue }
+                guard let (job, outstanding) = try claim(job) else { continue }
                 let labels = Set(outstanding.filter { completed[$0.id] == nil }.map(\.label)).sorted()
                 if streaming {
                     let event: Object = ["event":"reply","alias":job.alias as Any,"thread_id":job.thread_id,
@@ -841,14 +899,14 @@ func selectReply(_ o: Options, report: Report) throws {
         let dirs = paths.compactMap { o.dir ?? byPath[$0]?.dir }
         do {
             try waitForReplies(paths, dirs: Set(dirs), options: o, report: report) { path, reply in
-                let job = byPath[path]
+                var job = byPath[path]
                 let outstanding = try jobsFile.access { rows -> ([TrackedJob], Bool) in
-                    guard let job else { return (rows, false) }
-                    guard let i = rows.firstIndex(where: { $0.id == job.id }) else {
+                    guard let id = job?.id else { return (rows, false) }
+                    guard let i = rows.firstIndex(where: { $0.id == id }) else {
                         lost.insert(path)
                         throw SelectorRetry.changed
                     }
-                    rows.remove(at: i)
+                    job = rows.remove(at: i)
                     return (rows, true)
                 }
                 let remaining = outstanding.filter { !ready($0.reply_file) }
@@ -873,8 +931,11 @@ func selectReply(_ o: Options, report: Report) throws {
 
 struct Job {
     let index: Int, id: String, thread: String, prompt: String, dir: String?, path: String
-    init(index: Int, prompt: String, thread: String, dir: String?, path: String? = nil) throws {
+    let model: String?, effort: Effort?
+    init(model: String?, effort: Effort?, index: Int, prompt: String, thread: String, dir: String?, path: String? = nil) throws {
         guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure("empty prompt") }
+        self.model = model
+        self.effort = effort
         self.index = index
         self.id = UUID().uuidString
         self.thread = thread
@@ -895,7 +956,10 @@ struct Job {
         """
         let start = uptime()
         guard start < deadline else { throw Failure("Queue deadline expired", 2) }
-        let (rc, _, error) = runProcess(codex, ["queue","--thread",thread,"--message",message], deadline: deadline)
+        var argv = ["queue","--thread",thread,"--message",message]
+        if let model { argv += ["-m", model] }
+        if let effort { argv += ["-c", "model_reasoning_effort=" + effort.rawValue] }
+        let (rc, _, error) = runProcess(codex, argv, deadline: deadline)
         if uptime() >= deadline { throw Failure("Queue timed out; check reply file before retry: " + path, 2) }
         guard rc == 0 else { throw Failure("Queue failed: " + error) }
         return (uptime() - start) * 1000
@@ -916,13 +980,18 @@ func dispatchJobs(_ jobs: [Job], codex: String, deadline: Double) -> [Result<Dou
 
 func runJobs(_ command: String, options o: Options, report: Report) throws {
     guard let codex = codexBinaryPath() else { throw Failure("codex CLI missing") }
-    var named: NamedChat?
-    if let alias = o.chat {
+    var targets: [NamedChat] = []
+    if !o.aliases.isEmpty {
         guard o.threads.isEmpty else { throw Failure("choose either --chat or --thread") }
-        named = try chatsFile.read().first { $0.alias == alias }
-        guard named != nil else { throw Failure("unknown chat: " + alias) }
+        guard command == "fanout" || o.aliases.count == 1 else { throw Failure("send takes one chat alias") }
+        let registry = try chatsFile.read()
+        targets = try o.aliases.map { alias in
+            guard let chat = registry.first(where: { $0.alias == alias }) else { throw Failure("unknown chat: " + alias) }
+            return chat
+        }
     }
-    var threads = named.map { [$0.thread_id] } ?? o.threads
+    let named = targets.first
+    var threads = targets.isEmpty ? o.threads : targets.map(\.thread_id)
     if threads.isEmpty {
         guard let id = ProcessInfo.processInfo.environment["ASTRA_THREAD"] ?? latestThreadID() else { throw Failure("no Codex thread found") }
         threads = [id]
@@ -942,25 +1011,28 @@ func runJobs(_ command: String, options o: Options, report: Report) throws {
     if let base { _ = try requireDirectory(base) }
     var jobs: [Job] = []
     var workerNumber = 1
-    var created: [String] = []
+    var created: [(String, String)] = []
     do {
         for (i, task) in tasks.enumerated() {
-            var dir = base
-            if o.worktree, let base {
+            let target = targets.isEmpty ? nil : targets[i % targets.count]
+            let workerBase = o.dir ?? target?.dir ?? (fanout ? fm.currentDirectoryPath : nil)
+            if let workerBase { _ = try requireDirectory(workerBase) }
+            var dir = workerBase
+            if o.worktree, let base = workerBase {
                 let parent = URL(fileURLWithPath: base).appendingPathComponent(".astra-worktrees")
                 try fm.createDirectory(at: parent, withIntermediateDirectories: true)
                 guard try parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { throw Failure("worktree parent is a symlink") }
                 while fm.fileExists(atPath: parent.appendingPathComponent("worker_\(workerNumber)").path) { workerNumber += 1 }
                 let path = parent.appendingPathComponent("worker_\(workerNumber)").path
                 try _ = git(base, ["worktree","add","--detach",path,"HEAD"])
-                created.append(path)
+                created.append((base, path))
                 dir = path
             }
-            jobs.append(try Job(index: i+1, prompt: task, thread: threads[i % threads.count], dir: dir, path: fanout ? nil : o.replyFile))
+            jobs.append(try Job(model: o.model ?? target?.model, effort: o.effort ?? target?.effort, index: i+1, prompt: task, thread: threads[i % threads.count], dir: dir, path: fanout ? nil : o.replyFile))
         }
     } catch {
         // No prompts have been submitted yet. Only remove clean worktrees created here.
-        if let base { for path in created { _ = try? git(base, ["worktree","remove",path]) } }
+        for (base, path) in created { _ = try? git(base, ["worktree","remove",path]) }
         throw error
     }
 
@@ -981,7 +1053,13 @@ func runJobs(_ command: String, options o: Options, report: Report) throws {
             guard !rows.contains(where: { $0.reply_file == job.path }), !fm.fileExists(atPath: job.path) else {
                 throw Failure("reply file already in use: " + job.path)
             }
-            rows.append(TrackedJob(id: job.id, alias: named?.alias, thread_id: job.thread, reply_file: job.path,
+            if let named {
+                let chats = try JSONDecoder().decode([NamedChat].self, from: chatsFile.bytes())
+                guard chats.contains(where: { $0.alias == named.alias && $0.thread_id == named.thread_id }) else {
+                    throw Failure("chat changed before submission; resolve the alias again")
+                }
+            }
+            rows.append(TrackedJob(alias: named?.alias, id: job.id, thread_id: job.thread, reply_file: job.path,
                                    dir: job.dir, started_at: report.since.timeIntervalSince1970))
             return ((), true)
         }
@@ -1097,9 +1175,10 @@ struct MCPTool {
     let name: String, description: String
     let fields: [String: String], required: [String]
     var schema: Object {
-        let properties: [String: Object] = fields.mapValues { type in
+        var properties: [String: Object] = fields.mapValues { type in
             type == "array" ? ["type": type, "items": ["type":"string"], "minItems": 1] : ["type": type]
         }
+        if fields["effort"] != nil { properties["effort"] = ["type":"string","enum":Effort.allCases.map(\.rawValue)] }
         return ["name": "astra_" + name, "description": description,
                 "inputSchema": ["type":"object","properties":properties,"required":required,"additionalProperties":false] as Object]
     }
@@ -1110,7 +1189,7 @@ struct MCPTool {
             let action = args["action"] as? String ?? "list"
             result.operands = [action]
             if let alias = args["alias"] as? String { result.operands.append(alias) }
-            if let thread = args["thread_id"] as? String { result.operands.append(thread) }
+            if let target = args[action == "rename" ? "new_alias" : "thread_id"] as? String { result.operands.append(target) }
         }
         for (key, value) in args {
             guard let type = fields[key] else { throw Failure("unknown argument " + key) }
@@ -1119,7 +1198,9 @@ struct MCPTool {
                 guard let s = value as? String, !s.isEmpty else { throw Failure("expected nonempty string: " + key) }
                 switch key {
                 case "role": result.role = s
-                case "chat": result.chat = s
+                case "chat": result.aliases = [s]
+                case "model": result.model = s
+                case "effort": result.effort = try Effort.parse(s)
                 case "prompt": result.operands = [s]
                 case "dir": result.dir = absolute(s)
                 case "thread_id": result.threads = [s]
@@ -1147,10 +1228,10 @@ struct MCPTool {
 
 func serveMCP() {
     let tools = [
-        MCPTool(name:"chats", description:"List named chats (default), add or update an alias with thread_id, or rm an alias. List includes each role and live status.", fields:["action":"string","alias":"string","thread_id":"string","role":"string","dir":"string"], required:[]),
+        MCPTool(name:"chats", description:"List named chats (default), add or update an alias with thread_id, rename with new_alias, or rm an alias. List includes each role and live status.", fields:["model":"string","effort":"string","new_alias":"string","action":"string","alias":"string","thread_id":"string","role":"string","dir":"string"], required:[]),
         MCPTool(name:"next", description:"Consume the first completed tracked job.", fields:["timeout":"number","idle_timeout":"number"], required:[]),
         MCPTool(name:"status", description:"Inspect the selected Codex CLI and chat.", fields:[:], required:[]),
-        MCPTool(name:"send", description:"Queue a prompt in an existing Codex chat.", fields:["chat":"string","prompt":"string","thread_id":"string","dir":"string","timeout":"number","idle_timeout":"number","no_wait":"boolean","checkpoint":"boolean"], required:["prompt"]),
+        MCPTool(name:"send", description:"Queue a prompt in an existing Codex chat.", fields:["model":"string","effort":"string","chat":"string","prompt":"string","thread_id":"string","dir":"string","timeout":"number","idle_timeout":"number","no_wait":"boolean","checkpoint":"boolean"], required:["prompt"]),
         MCPTool(name:"wait", description:"Wait for every supplied reply file.", fields:["reply_files":"array","dir":"string","timeout":"number","idle_timeout":"number"], required:["reply_files"]),
         MCPTool(name:"diff", description:"Summarize Git and recent filesystem changes.", fields:["dir":"string","minutes":"number"], required:["dir"])
     ]
@@ -1211,18 +1292,20 @@ func serveMCP() {
 
 let usage = """
 astra-bridge status [--json]
-astra-bridge chats add <alias> <thread_id> [--role purpose] [-d dir] [--json]
+astra-bridge chats rename <old_alias> <new_alias>
+astra-bridge chats add <alias> <thread_id> [--model model] [--effort level] [--role purpose] [-d dir] [--json]
 astra-bridge chats list [--json] | chats discover [-n limit] [--json] | chats rm <alias>
 astra-bridge watch --jsonl [--count n] [-t seconds]
 astra-bridge jobs [--json]
 astra-bridge next [-t seconds] [--idle-timeout seconds] [--stream] [--json]
-astra-bridge send [--thread id | --chat alias] [-d dir] [-f prompt_file] [-o reply_file] [--checkpoint] [--no-wait] [prompt]
+astra-bridge send [--thread id | --chat alias] [--model model] [--effort level] [-d dir] [-f prompt_file] [-o reply_file] [--checkpoint] [--no-wait] [prompt]
 astra-bridge wait [--any] <reply_file>... [-d dir]
-astra-bridge fanout (--task prompt | --tasks-file tasks.jsonl)... [--thread id]... [-d dir] [--worktree]
+astra-bridge fanout (--task prompt | --tasks-file tasks.jsonl)... [--thread id | --chat alias]... [--model model] [--effort level] [-d dir] [--worktree]
 astra-bridge diff -d dir [-m minutes] [--json]
 astra-bridge rollback <checkpoint_id> -d dir
 astra-bridge mcp
 
+Effort levels: low, medium, high, xhigh. Turn flags override each alias default independently.
 send, wait and fanout accept -t/--timeout seconds (default 300), --idle-timeout seconds,
 --stream and --json. A hard timeout exits 2. A stall exits 3. JSONL takes strings or {"prompt":"..."}.
 """
