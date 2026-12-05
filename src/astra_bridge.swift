@@ -10,6 +10,8 @@ func runProcess(_ exec: String, _ args: [String], deadline: Double? = nil) -> (I
     p.standardOutput = outPipe
     p.standardError = outPipe
     p.standardInput = FileHandle.nullDevice
+    let exited = DispatchSemaphore(value: 0)
+    p.terminationHandler = { _ in exited.signal() }
     do {
         try p.run()
         let timer = DispatchWorkItem { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
@@ -18,9 +20,10 @@ func runProcess(_ exec: String, _ args: [String], deadline: Double? = nil) -> (I
         }
         defer { timer.cancel() }
         let bytes = outPipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        let output = String(decoding: bytes, as: UTF8.self)
-            .trimmingCharacters(in: .newlines)
+        exited.wait()
+        let decoded = String(decoding: bytes, as: UTF8.self)
+        // NUL-delimited Git paths can start with a literal newline.
+        let output = bytes.last == 0 ? decoded : decoded.trimmingCharacters(in: .newlines)
         return p.terminationStatus == 0 ? (0, output, "") : (p.terminationStatus, "", output)
     } catch {
         return (1, "", error.localizedDescription)
@@ -40,17 +43,24 @@ func latestThreadID() -> String? {
     return nil
 }
 
-func codexBinaryPath() -> String? {
+func executablePath(_ name: String, fallbackDirs: [String]) -> String? {
     let fm = FileManager.default
     let dirs = (ProcessInfo.processInfo.environment["PATH"] ?? "").components(separatedBy: ":")
-    for dir in dirs + [fm.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin").path] {
-        let path = URL(fileURLWithPath: dir).appendingPathComponent("codex").path
+    for dir in dirs + fallbackDirs {
+        let path = URL(fileURLWithPath: dir).appendingPathComponent(name).path
         var isDir: ObjCBool = false
         if fm.fileExists(atPath: path, isDirectory: &isDir), !isDir.boolValue, fm.isExecutableFile(atPath: path) { return path }
     }
     return nil
 }
 
+
+func codexBinaryPath() -> String? {
+    executablePath("codex", fallbackDirs: [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin").path])
+}
+
+// Lazily resolved once per CLI or persistent MCP process.
+let gitExecutable = executablePath("git", fallbackDirs: ["/usr/bin"])
 
 typealias Object = [String: Any]
 let fm = FileManager.default
@@ -70,7 +80,8 @@ struct Failure: Error, LocalizedError {
 }
 
 func git(_ dir: String, _ args: [String]) throws -> String {
-    let (code, output, error) = runProcess("/usr/bin/git", ["-C", dir] + args)
+    guard let gitExecutable else { throw Failure("git executable not found") }
+    let (code, output, error) = runProcess(gitExecutable, ["-C", dir] + args)
     guard code == 0 else { throw Failure(error) }
     return output
 }
@@ -203,7 +214,7 @@ func requireDirectory(_ path: String?) throws -> String {
 
 func checkpoint(_ id: String, in dir: String) throws {
     let snapshot = try git(dir, ["stash", "create"])
-    let commit = try snapshot.isEmpty ? git(dir, ["rev-parse", "--verify", "HEAD"]) : snapshot
+    let commit = snapshot.isEmpty ? "HEAD" : snapshot
     try _ = git(dir, ["update-ref", "refs/astra-checkpoints/" + id, commit, ""])
 }
 
@@ -211,11 +222,23 @@ func rollback(_ id: String, in dir: String) throws {
     guard !id.isEmpty, id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || [45,95].contains($0) }) else {
         throw Failure("invalid checkpoint ID")
     }
-    let root = try git(dir, ["rev-parse", "--show-toplevel"])
     let ref = "refs/astra-checkpoints/" + id
-    let commit = try git(root, ["show-ref", "--verify", "--hash", ref])
-    // A hard read-tree can overwrite an untracked obstruction, including ignored files.
-    let target = Set(try git(root, ["ls-tree","-rz","--name-only",commit]).split(separator: "\0").map(String.init))
+    let resolved = try git(dir, ["rev-parse", "--show-toplevel", "--verify", ref + "^{commit}"])
+    guard let separator = resolved.lastIndex(of: "\n") else { throw Failure("invalid git rev-parse response") }
+    let root = String(resolved[..<separator])
+    let commit = String(resolved[resolved.index(after: separator)...])
+
+    // Both lists must succeed before read-tree. Include ignored untracked files.
+    let commands = [["ls-tree", "-rz", "--name-only", commit], ["ls-files", "--others", "-z"]]
+    let lock = NSLock()
+    var lists = Array(repeating: Result<String, Error>.success(""), count: commands.count)
+    DispatchQueue.concurrentPerform(iterations: commands.count) { i in
+        let result = Result { try git(root, commands[i]) }
+        lock.lock()
+        lists[i] = result
+        lock.unlock()
+    }
+    let target = Set(try lists[0].get().split(separator: "\0").map(String.init))
     var ancestors: Set<String> = []
     for path in target {
         var prefix = ""
@@ -224,7 +247,7 @@ func rollback(_ id: String, in dir: String) throws {
             ancestors.insert(prefix)
         }
     }
-    for file in try git(root, ["ls-files","--others","-z"]).split(separator: "\0") {
+    for file in try lists[1].get().split(separator: "\0") {
         var path = String(file)
         if ancestors.contains(path) { throw Failure("untracked path obstructs rollback: " + path) }
         while !path.isEmpty {

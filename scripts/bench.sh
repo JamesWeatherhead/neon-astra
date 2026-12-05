@@ -13,7 +13,9 @@ TMPDIR_BENCH="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_BENCH"' EXIT
 
 python3 - "$BIN" "$TRIALS" "$TMPDIR_BENCH" "$REPO_ROOT" <<'PY'
-import hashlib, json, os, shutil, statistics, subprocess, sys, tarfile, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import hashlib, json, math, os, select, statistics, subprocess, sys, tarfile, time
 
 bin_path, trials_s, work_dir, repo_root = sys.argv[1:5]
 trials = int(trials_s)
@@ -45,7 +47,7 @@ for i in range(trials):
 latencies_ms.sort()
 k_min = latencies_ms[0]
 k_med = statistics.median(latencies_ms)
-k_p95 = latencies_ms[min(len(latencies_ms) - 1, int(len(latencies_ms) * 0.95))]
+k_p95 = latencies_ms[math.ceil(len(latencies_ms) * 0.95) - 1]
 k_speedup = 500.0 / k_med
 print(f"[Dim 0 · Wakeup]   min={k_min:.2f}ms  median={k_med:.2f}ms  p95={k_p95:.2f}ms  ({k_speedup:.0f}x faster than 1s poll, 0 idle LLM tokens)")
 
@@ -66,7 +68,9 @@ for _ in range(5):
     t1 = time.perf_counter_ns()
     assert p.returncode == 0, f"MCP failed: {p.stderr}"
     lines = [json.loads(l) for l in p.stdout.strip().splitlines() if l.strip()]
-    assert len(lines) == 3 and lines[1]["result"]["tools"], "Unexpected MCP response"
+    assert [line["id"] for line in lines] == [1, 2, 3]
+    assert len(lines[1]["result"]["tools"]) == 4 and not lines[2]["result"]["isError"]
+    assert json.loads(lines[2]["result"]["content"][0]["text"])["ok"]
     mcp_times.append((t1 - t0) / 1e6)
 mcp_med = statistics.median(mcp_times)
 
@@ -86,6 +90,42 @@ for _ in range(5):
     py_times.append((t1 - t0) / 1e6)
 py_med = statistics.median(py_times)
 print(f"[Dim 1 · MCP/JSON] native Swift MCP 3-call cold boot={mcp_med:.2f}ms  (vs Python={py_med:.2f}ms, {py_med/mcp_med:.1f}x faster; 4 tools, 0 parse errors)")
+
+# One request in flight at a time. Compare identical status work, including
+# response validation, with the cost of launching a fresh CLI for each call.
+init, initialized, _, status_call = map(json.loads, mcp_msgs.splitlines())
+def rpc(proc, request):
+    proc.stdin.write(json.dumps(request) + "\n")
+    proc.stdin.flush()
+    if "id" not in request:
+        return None
+    assert select.select([proc.stdout], [], [], 10)[0], "MCP response timed out"
+    response = json.loads(proc.stdout.readline())
+    assert response["id"] == request["id"]
+    return response["result"]
+
+warm, cold = [], []
+with subprocess.Popen([bin_path, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+    try:
+        rpc(server, init)
+        rpc(server, initialized)
+        for number in range(100):
+            status_call["id"] = number + 2
+            start = time.perf_counter_ns()
+            result = rpc(server, status_call)
+            status = json.loads(result["content"][0]["text"])
+            assert not result["isError"] and status["ok"]
+            warm.append((time.perf_counter_ns() - start) / 1e6)
+            start = time.perf_counter_ns()
+            fresh = json.loads(subprocess.check_output([bin_path, "status", "--json"], timeout=10))
+            assert fresh["ok"] and fresh["thread_id"] == status["thread_id"]
+            cold.append((time.perf_counter_ns() - start) / 1e6)
+    finally:
+        server.stdin.close()
+        server.wait(timeout=10)
+assert server.returncode == 0
+warm_ms, cold_ms = map(statistics.median, (warm, cold))
+print(f"[Persistent MCP]   100 sequential calls: median={warm_ms:.3f}ms vs fresh status CLI={cold_ms:.3f}ms ({cold_ms/warm_ms:.2f}x)")
 
 # ---------------------------------------------------------------------------
 # Dimension 2: Reliability (Activity-aware --idle-timeout vs 300s blind timeout)
@@ -123,30 +163,36 @@ print(f"[Dim 2 · Reliable] stall fail={stall_ms:.0f}ms (exit 3 vs 300,000ms bli
 # ---------------------------------------------------------------------------
 # Dimension 3: Throughput (Parallel 4-worker barrier vs sequential)
 # ---------------------------------------------------------------------------
-n_workers = 4
-work_sec = 0.40
-par_replies = [os.path.join(work_dir, f"par_{j}.md") for j in range(n_workers)]
-p_bar = subprocess.Popen(
-    [bin_path, "wait", *par_replies, "-t", "10", "--json"],
-    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
-)
-time.sleep(0.06)
-t_par_start = time.perf_counter_ns()
-# Simulate 4 concurrent workers finishing after work_sec
-time.sleep(work_sec)
-for j, r in enumerate(par_replies):
-    with open(r + ".tmp", "w") as f:
-        f.write(f"worker-{j} done\n<!--DONE-->\n")
-    if j == n_workers - 1:
-        t_last_rename = time.perf_counter_ns()
-    os.replace(r + ".tmp", r)
-out_bar, _ = p_bar.communicate(timeout=10)
-t_par_end = time.perf_counter_ns()
-assert p_bar.returncode == 0, "Parallel barrier failed"
-par_total_ms = (t_par_end - t_par_start) / 1e6
-barrier_overhead_ms = (t_par_end - t_last_rename) / 1e6
-seq_ms = n_workers * work_sec * 1000.0
-print(f"[Dim 3 · Fanout]   4 workers parallel={par_total_ms:.0f}ms vs sequential={seq_ms:.0f}ms ({seq_ms/par_total_ms:.2f}x throughput, barrier join={barrier_overhead_ms:.2f}ms)")
+# Measure the shared wait barrier itself with independent synthetic workers.
+# Both arms perform the same sleep, write and rename, then consume every reply.
+def worker(path):
+    time.sleep(0.40)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(f"{path.stem} done\n<!--DONE-->\n")
+    os.replace(temp, path)
+    return time.perf_counter_ns()
+
+def barrier_run(count, parallel):
+    paths = [Path(work_dir) / f"worker_{count}_{parallel}_{i}.md" for i in range(count)]
+    start = time.perf_counter_ns()
+    with subprocess.Popen([bin_path, "wait", *paths, "-t", "20", "--json"], stdout=subprocess.PIPE) as waiter:
+        if parallel:
+            with ThreadPoolExecutor(max_workers=count) as pool:
+                last = max(pool.map(worker, paths))
+        else:
+            last = max(worker(path) for path in paths)
+        out, _ = waiter.communicate(timeout=10)
+        end = time.perf_counter_ns()
+    assert waiter.returncode == 0
+    replies = json.loads(out)["replies"]
+    assert {r["reply"] for r in replies} == {f"{path.stem} done" for path in paths}
+    return (end - start) / 1e6, (end - last) / 1e6
+
+for count in (4, 16):
+    sequential, _ = barrier_run(count, False)
+    parallel, join = barrier_run(count, True)
+    print(f"[Dim 3 · Barrier]  N={count} sequential={sequential:.2f}ms parallel={parallel:.2f}ms "
+          f"({sequential/parallel:.2f}x throughput; last rename to exit={join:.2f}ms)")
 
 # ---------------------------------------------------------------------------
 # Dimension 4: Safety (--checkpoint + rollback in isolated git repo)
@@ -166,20 +212,18 @@ with open(target_file, "w") as f:
     f.write("let version = 2 // uncommitted work\n")
 orig_sha = hashlib.sha256(open(target_file, "rb").read()).hexdigest()
 
-# Fake codex CLI for isolated checkpoint test
-fake_codex = os.path.join(work_dir, "fake_codex")
-with open(fake_codex, "w") as f:
-    f.write("#!/bin/sh\nexit 0\n")
-os.chmod(fake_codex, 0o755)
-env = os.environ.copy()
-env["PATH"] = work_dir + ":" + env["PATH"]
-# Create checkpoint via send --no-wait --checkpoint using a fake codex binary via PATH?
-# Note: astra-bridge prefers ~/.local/bin/codex if present, so test git checkpoint directly via send --no-wait --checkpoint only if safe;
-# instead measure checkpoint ref creation + astra-bridge rollback directly!
+# Exercise the public checkpoint entry point without queuing a real model turn.
+stub = Path(work_dir) / "codex"
+stub.write_text("#!/bin/sh\nexit 0\n")
+stub.chmod(0o755)
+env = dict(os.environ, PATH=work_dir + os.pathsep + os.environ["PATH"])
 t_cp0 = time.perf_counter_ns()
-stash_oid = subprocess.check_output(["git", "-C", git_repo, "stash", "create"], text=True).strip()
-subprocess.run(["git", "-C", git_repo, "update-ref", "refs/astra-checkpoints/bench_turn", stash_oid], check=True)
+receipt = json.loads(subprocess.check_output(
+    [bin_path, "send", "--no-wait", "--checkpoint", "--thread", "bench", "-d", git_repo,
+     "-o", os.path.join(work_dir, "checkpoint.md"), "--json", "benchmark"],
+    env=env, stderr=subprocess.PIPE, timeout=10))
 cp_ms = (time.perf_counter_ns() - t_cp0) / 1e6
+assert receipt["ok"] and receipt["checkpoint"]
 
 # Simulate destructive edit
 with open(target_file, "w") as f:
@@ -187,12 +231,31 @@ with open(target_file, "w") as f:
 assert hashlib.sha256(open(target_file, "rb").read()).hexdigest() != orig_sha
 
 t_rb0 = time.perf_counter_ns()
-p_rb = subprocess.run([bin_path, "rollback", "bench_turn", "-d", git_repo], capture_output=True, text=True, timeout=10)
+p_rb = subprocess.run([bin_path, "rollback", receipt["checkpoint"], "-d", git_repo], capture_output=True, text=True, timeout=10)
 rb_ms = (time.perf_counter_ns() - t_rb0) / 1e6
 assert p_rb.returncode == 0, f"Rollback failed: {p_rb.stderr}"
 restored_sha = hashlib.sha256(open(target_file, "rb").read()).hexdigest()
 assert restored_sha == orig_sha, "SHA mismatch after rollback!"
-print(f"[Dim 4 · Safety]   checkpoint={cp_ms:.1f}ms  rollback={rb_ms:.1f}ms  (100% SHA256 byte-exact recovery)")
+print(f"[Dim 4 · Safety]   checkpoint+stub queue={cp_ms:.1f}ms  rollback={rb_ms:.1f}ms  (100% SHA256 byte-exact recovery)")
+
+# Refuse destructive restores even when the obstruction is ignored or nested.
+def obstructed(path, original):
+    refusal = subprocess.run([bin_path, "rollback", receipt["checkpoint"], "-d", git_repo],
+                             capture_output=True, text=True, timeout=10)
+    assert refusal.returncode != 0 and "untracked path obstructs rollback" in refusal.stderr
+    assert path.read_bytes() == original
+
+subprocess.run(["git", "-C", git_repo, "rm", "--cached", "app.swift"], check=True, stdout=subprocess.PIPE)
+Path(git_repo, ".gitignore").write_text("app.swift\n")
+target = Path(target_file)
+target.write_bytes(b"untracked")
+obstructed(target, b"untracked")
+target.unlink()
+target.mkdir()
+child = target / "keep"
+child.write_bytes(b"nested")
+obstructed(child, b"nested")
+print("[Rollback safety]  ignored untracked file and nested file/directory collision both preserved")
 
 # ---------------------------------------------------------------------------
 # Dimension 5: Distribution (Prebuilt tarball extract vs swiftc -O compile)

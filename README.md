@@ -17,7 +17,7 @@
 <table>
 <tr>
 <td width="33%" valign="top"><strong>Zero desktop impact</strong><br><code>codex queue</code> and shared files mean zero screenshots, focus steals, or clipboard touches.</td>
-<td width="34%" valign="top"><strong>1.17 ms <code>kqueue</code> wakeup</strong><br>Measured 428× faster than one-second polling, with 0 idle LLM tokens and 0.0% idle CPU.</td>
+<td width="34%" valign="top"><strong>2.39 ms <code>kqueue</code> wakeup</strong><br>Measured 209× faster than one-second polling, with 0 idle LLM tokens and 0.0% idle CPU.</td>
 <td width="33%" valign="top"><strong>85 KB native Swift</strong><br>Prebuilt arm64 and x86_64 binaries include stdio MCP, worktree fanout, and Git checkpoints.</td>
 </tr>
 </table>
@@ -91,19 +91,21 @@ If your desktop client cannot find the command, set `command` to the absolute pa
 
 ## Benchmarks
 
-<p align="center"><img src="./assets/benchmark-chart.svg" width="96%" alt="Log-scale comparison of wakeup, stall detection, archive extraction, and four-worker fanout."></p>
+<p align="center"><img src="./assets/benchmark-chart.svg" width="96%" alt="Elapsed times for wakeup, persistent MCP, stall detection, 16-worker joins, rollback, and archive extraction."></p>
 
-Measurements on the development Mac. Run `./scripts/bench.sh 20` to repeat the benchmark.
+Run `./scripts/bench.sh 20` against the source-built CLI to reproduce this local run. Wakeup measures atomic rename through waiter exit across 20 trials. The polling comparison uses the expected 500 ms average delay for a one-second poll.
 
 | Dimension | Measured result | Comparison |
 | --- | --- | --- |
-| Wakeup | 1.17 ms median · 0.89 ms min · 2.49 ms p95 | 428× faster than the 500 ms average wait for a 1 s poll |
-| Composability | 9.32 ms for three MCP calls from cold start | 2.8× faster than the minimal Python JSON-RPC server |
-| Reliability | 360 ms to detect a stall · zero false timeouts during active edits | 834× faster than a 300 s blind timeout |
-| Throughput | 414 ms for four worktree jobs · 6.70 ms to join replies | 3.87× throughput over the 1.60 s sequential run |
-| Safety | 35.5 ms checkpoint · 400.3 ms rollback | SHA-256 matched for tracked files, including uncommitted edits |
+| Wakeup | 2.39 ms median · 1.36 ms min · 3.05 ms p95 | 209× against the polling baseline |
+| Composability | 0.591 ms median for a status call over one initialized MCP connection | 8.722 ms median per fresh status CLI process · 14.76× over 100 calls each |
+| Reliability | 359 ms to detect a stall · active-edit test completed | 835× against a configured 300 s blind timeout |
+| Throughput | 16 workers in 420.84 ms parallel vs 6484.94 ms sequential · 10.36 ms from last rename to exit | 15.41× at 16 workers · 3.89× at four (418.86 ms vs 1630.00 ms) |
+| Safety | 71.3 ms for checkpoint plus stub queue · 34.5 ms for rollback | SHA-256 matched the original dirty file. Ignored and nested untracked obstructions survived refused restores. |
 
-The 85 KB release archive took 15 ms to extract. Local compilation took 4.46 s.
+The barrier test starts one real `astra-bridge wait` per batch. Each synthetic worker sleeps 400 ms and atomically publishes its own reply. Both arms include waiter startup and exit. Model inference, queue submission, and worktree creation are outside this measurement.
+
+The three-request MCP cold start took 12.50 ms. Extracting a local 87 KiB archive of this build took 6.8 ms, compared with 4227 ms to compile. The published v1.0.0 archive predates these changes.
 
 <details><summary>Prototype evolution (v0 → v3)</summary>
 
