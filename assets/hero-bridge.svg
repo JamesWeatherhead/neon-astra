@@ -7,7 +7,7 @@
       .mono { font-family: 'SF Mono', ui-monospace, Menlo, monospace; }
 
       /* The base scene is the completed receipt, including in static renderers. */
-      .idle, .working, .comet, .sleep, .typing, .ripple, .flash, .halo, .highlight { opacity: 0; }
+      .stop, .waiting-dot, .idle, .working, .comet, .sleep, .typing, .ripple, .flash, .halo, .highlight { opacity: 0; }
       .send-button, .ripple { transform-box: fill-box; transform-origin: center; }
       .lane { stroke-dasharray: 4 6; stroke-linecap: round; }
       @media (prefers-reduced-motion: no-preference) {
@@ -23,6 +23,10 @@
         .code-first { --beat: first-line; }
         .code-second { --beat: second-line; }
         .shimmer { --beat: scan; }
+        .waveform { --beat: waveform; }
+        .stop { --beat: stop; }
+        .waiting-dot { --beat: waiting-dot; }
+        .ready-dot { --beat: ready-dot; }
         .written { --beat: written; }
         .returned { --beat: returned; }
         .receipt { --beat: wake; }
@@ -74,6 +78,14 @@
         45% { transform: translateX(64px); }
         62%,100% { transform: translateX(206px); }
       }
+      @keyframes waveform { 0%,31%,62%,100% { opacity: 1; } 32%,61% { opacity: 0; } }
+      @keyframes stop { 0%,31%,62%,100% { opacity: 0; } 32%,61% { opacity: 1; } }
+      @keyframes waiting-dot {
+        0%,16%,74%,100% { opacity: 0; }
+        18%,32%,46%,60%,73% { opacity: .95; }
+        25%,39%,53%,67% { opacity: .45; }
+      }
+      @keyframes ready-dot { 0%,73.8%,100% { opacity: 0; } 74%,94% { opacity: 1; } }
       @keyframes written { 0%,62%,97%,100% { opacity: 0; } 64%,95% { opacity: 1; } }
       @keyframes returned { 0%,73%,100% { opacity: 0; } 75%,95% { opacity: 1; } }
       @keyframes wake {
@@ -153,6 +165,8 @@
   <text class="ui" x="34" y="192" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Chats</text>
   <rect x="29" y="203" width="89" height="26" rx="6" fill="#232328" stroke="none" />
   <text class="ui" x="35" y="221" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">Handoff</text>
+  <circle class="waiting-dot cue" cx="108" cy="216" r="2.5" fill="#74a6ff"/>
+  <circle class="ready-dot cue" cx="108" cy="216" r="2.5" fill="#34d399"/>
   <g class="command cue">
     <rect x="138" y="95" width="322" height="81" rx="11" fill="#15151a" stroke="#232328"/>
     <text class="mono" x="153" y="120" font-size="13.1" fill="#81ddc5">$ astra-bridge send --chat swift-core</text>
@@ -231,7 +245,8 @@
     <text class="ui" x="305" y="52" text-anchor="end" font-size="13" fill="#fafafa">GPT-6.2 Astra <tspan fill="#a0a0a0">Medium</tspan></text>
     <use href="#composer-mic" transform="translate(326 48)" stroke="#fafafa"/>
     <circle cx="360" cy="48" r="12" fill="#fff"/>
-    <path d="M355.5 47v3m3-7v11m3-9v7m3-5v2" fill="none" stroke="#161616" stroke-width="1.6" stroke-linecap="round"/>
+    <rect class="stop cue" x="355.5" y="43.5" width="9" height="9" rx="1.5" fill="#101010"/>
+    <path class="waveform cue" d="M355.5 47v3m3-7v11m3-9v7m3-5v2" fill="none" stroke="#161616" stroke-width="1.6" stroke-linecap="round"/>
   </g>
   <g class="flash edge cue" stroke="#a7f3d0" stroke-linecap="round">
     <path d="M726 125v44" stroke-width="5" filter="url(#edge-bloom)"/><path d="M726 125v44" stroke-width="2"/>
