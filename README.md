@@ -14,14 +14,6 @@
 <img src="./assets/hero-bridge.svg" width="100%" alt="Antigravity sends a prompt through codex queue. Codex Desktop returns the reply through a kqueue wakeup.">
 </div>
 
-<table>
-<tr>
-<td width="33%" valign="top"><strong>Zero desktop impact</strong><br><code>codex queue</code> and shared files mean zero screenshots, focus steals, or clipboard touches.</td>
-<td width="34%" valign="top"><strong>2.04 ms <code>kqueue</code> wakeup</strong><br>Measured 245× faster than one-second polling, with 0 idle LLM tokens and 0.0% idle CPU.</td>
-<td width="33%" valign="top"><strong>85 KB native Swift</strong><br>Prebuilt arm64 and x86_64 binaries include stdio MCP, worktree fanout, and Git checkpoints.</td>
-</tr>
-</table>
-
 <img src="./assets/how-it-works.svg" width="100%" alt="Your agent silently queues a prompt with codex queue. Codex Desktop chats edit a shared repo or isolated worktrees in parallel. A kqueue event wakes the idle agent with the reply and git diff.">
 
 ## Install
