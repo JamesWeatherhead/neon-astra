@@ -1,1 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="374" viewBox="0 0 1200 374" role="img" aria-labelledby="title"><title id="title">Antigravity queues a prompt. Codex returns the reply through kqueue.</title><style>.ui{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif}.mono{font-family:'SF Mono',ui-monospace,Menlo,monospace}</style><rect x="0" y="0" width="1200" height="374" rx="18" fill="#101214" stroke="none"/><rect x="22" y="44" width="452" height="286" rx="13" fill="#1e1e1e" stroke="#454545"/><rect x="23" y="45" width="450" height="37" rx="12" fill="#262626" stroke="none"/><rect x="23" y="68" width="450" height="14" rx="0" fill="#262626" stroke="none"/><path d="M23 82h450" fill="none" stroke="#393939" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="63" r="5" fill="#ff5f56"/><circle cx="57" cy="63" r="5" fill="#ffbd2e"/><circle cx="73" cy="63" r="5" fill="#27c93f"/><text class="ui" x="248" y="68" font-size="14" fill="#dddedf" text-anchor="middle" font-weight="550">Antigravity</text><rect x="23" y="84" width="103" height="228" rx="0" fill="#191919" stroke="none"/><text class="ui" x="34" y="115" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Projects</text><text class="ui" x="34" y="142" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">▸  bridge</text><text class="ui" x="34" y="192" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Chats</text><rect x="29" y="203" width="89" height="26" rx="6" fill="#303032" stroke="none"/><text class="ui" x="35" y="221" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">Handoff</text><text class="ui" x="145" y="119" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Conversations</text><rect x="144" y="143" width="302" height="76" rx="11" fill="#2b2b2d" stroke="none"/><text class="mono" x="157" y="171" font-size="16" fill="#81ddc5" text-anchor="start" font-weight="400">$ astra-bridge send</text><text class="mono" x="157" y="197" font-size="16" fill="#ececea" text-anchor="start" font-weight="400">"Review the parser."</text><rect x="142" y="256" width="312" height="52" rx="15" fill="#29292c" stroke="#414145"/><text class="ui" x="157" y="288" font-size="15" fill="#f0f0ef" text-anchor="start" font-weight="400">Gemini 4 Neon Medium</text><circle cx="430" cy="282" r="12" fill="#236be5"/><path d="M430 288v-12m-5 5 5-5 5 5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="726" y="44" width="452" height="286" rx="13" fill="#1e1e1e" stroke="#454545"/><rect x="727" y="45" width="450" height="37" rx="12" fill="#262626" stroke="none"/><rect x="727" y="68" width="450" height="14" rx="0" fill="#262626" stroke="none"/><path d="M727 82h450" fill="none" stroke="#393939" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="745" cy="63" r="5" fill="#ff5f56"/><circle cx="761" cy="63" r="5" fill="#ffbd2e"/><circle cx="777" cy="63" r="5" fill="#27c93f"/><text class="ui" x="952" y="68" font-size="14" fill="#dddedf" text-anchor="middle" font-weight="550">Codex Desktop</text><rect x="727" y="84" width="38" height="224" rx="0" fill="#1b1b1b" stroke="none"/><path d="M738 109l8-7 8 7v9h-6v-6h-4v6h-6z" fill="none" stroke="#b1b3b9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M740 144h13m-13 5h10m-10 5h12" fill="none" stroke="#b1b3b9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="957" cy="132" r="5" fill="#81ddc5"/><text class="ui" x="957" y="174" font-size="23" fill="#f0f0ef" text-anchor="middle" font-weight="550">Reviewing the parser</text><text class="ui" x="957" y="203" font-size="15" fill="#b1b3b9" text-anchor="middle" font-weight="400">Working in the background</text><rect x="785" y="247" width="371" height="61" rx="13" fill="#29292b" stroke="#404043"/><text class="ui" x="799" y="269" font-size="12" fill="#b1b3b9" text-anchor="start" font-weight="400">This computer</text><text class="ui" x="799" y="292" font-size="15" fill="#f0f0ef" text-anchor="start" font-weight="400">GPT-6.2 Astra Medium</text><text class="ui" x="1140" y="292" font-size="14" fill="#edb583" text-anchor="end" font-weight="400">Full access</text><path d="M474 148H726 M716 142l7 6-7 6" fill="none" stroke="#83e5c8" stroke-width="2"/><rect x="497" y="128" width="206" height="40" rx="20" fill="#15372f" stroke="#377b67"/><text class="mono" x="600" y="154" font-size="17" text-anchor="middle" fill="#83e5c8">codex queue →</text><path d="M474 209H726 M484 203l-7 6 7 6" fill="none" stroke="#93bcff" stroke-width="2"/><rect x="497" y="189" width="206" height="40" rx="20" fill="#1b2e49" stroke="#3c5e88"/><text class="mono" x="600" y="215" font-size="17" text-anchor="middle" fill="#93bcff">← kqueue · 1.17 ms</text><text class="ui" x="600" y="357" font-size="16" text-anchor="middle" fill="#bdc4ca">0 screenshots · 0 focus steals · 0 idle tokens</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="374" viewBox="0 0 1200 374" role="img" aria-labelledby="title">
+  <title id="title">Antigravity queues a prompt. Codex returns the reply through kqueue.</title>
+  <defs>
+    <style>.ui{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif}.mono{font-family:'SF Mono',ui-monospace,Menlo,monospace}
+.flow { stroke-dasharray: 5 7; stroke-linecap: round; animation: outbound 1.4s linear infinite; }
+.return { animation-name: inbound; }
+.active { animation: breathe 3s ease-in-out infinite; }
+@keyframes outbound { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -24; } }
+@keyframes inbound { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 24; } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .flow, .active { animation: none; } }
+</style>
+    <filter id="elevation" x="-10%" y="-12%" width="120%" height="130%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#010409" flood-opacity="0.34" />
+    </filter>
+  </defs>
+  <rect x="22" y="44" width="452" height="286" rx="13" fill="#161b22" stroke="#30363d" stroke-width="1" filter="url(#elevation)" />
+  <rect x="23" y="45" width="450" height="37" rx="12" fill="#1c2128" stroke="none" />
+  <rect x="23" y="68" width="450" height="14" rx="0" fill="#1c2128" stroke="none" />
+  <path d="M23 82h450" fill="none" stroke="#30363d" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="41" cy="63" r="5" fill="#ff5f56" />
+  <circle cx="57" cy="63" r="5" fill="#ffbd2e" />
+  <circle cx="73" cy="63" r="5" fill="#27c93f" />
+  <text class="ui" x="248" y="68" font-size="14" fill="#dddedf" text-anchor="middle" font-weight="550">Antigravity</text>
+  <rect x="23" y="84" width="103" height="228" rx="0" fill="#12171e" stroke="none" />
+  <text class="ui" x="34" y="115" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Projects</text>
+  <text class="ui" x="34" y="142" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">▸  bridge</text>
+  <text class="ui" x="34" y="192" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Chats</text>
+  <rect x="29" y="203" width="89" height="26" rx="6" fill="#26313b" stroke="none" />
+  <text class="ui" x="35" y="221" font-size="13" fill="#f0f0ef" text-anchor="start" font-weight="400">Handoff</text>
+  <text class="ui" x="145" y="119" font-size="13" fill="#b1b3b9" text-anchor="start" font-weight="400">Conversations</text>
+  <rect x="144" y="143" width="302" height="76" rx="11" fill="#242c35" stroke="none" />
+  <text class="mono" x="157" y="171" font-size="16" fill="#81ddc5" text-anchor="start" font-weight="400">$ astra-bridge send</text>
+  <text class="mono" x="157" y="197" font-size="16" fill="#ececea" text-anchor="start" font-weight="400">"Review the parser."</text>
+  <rect x="142" y="256" width="312" height="52" rx="15" fill="#212830" stroke="#394451" />
+  <text class="ui" x="157" y="288" font-size="15" fill="#f0f0ef" text-anchor="start" font-weight="400">Gemini 4 Neon Medium</text>
+  <circle cx="430" cy="282" r="12" fill="#236be5" />
+  <path d="M430 288v-12m-5 5 5-5 5 5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="726" y="44" width="452" height="286" rx="13" fill="#161b22" stroke="#30363d" stroke-width="1" filter="url(#elevation)" />
+  <rect x="727" y="45" width="450" height="37" rx="12" fill="#1c2128" stroke="none" />
+  <rect x="727" y="68" width="450" height="14" rx="0" fill="#1c2128" stroke="none" />
+  <path d="M727 82h450" fill="none" stroke="#30363d" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="745" cy="63" r="5" fill="#ff5f56" />
+  <circle cx="761" cy="63" r="5" fill="#ffbd2e" />
+  <circle cx="777" cy="63" r="5" fill="#27c93f" />
+  <text class="ui" x="952" y="68" font-size="14" fill="#dddedf" text-anchor="middle" font-weight="550">Codex Desktop</text>
+  <rect x="727" y="84" width="38" height="224" rx="0" fill="#12171e" stroke="none" />
+  <path d="M738 109l8-7 8 7v9h-6v-6h-4v6h-6z" fill="none" stroke="#b1b3b9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M740 144h13m-13 5h10m-10 5h12" fill="none" stroke="#b1b3b9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="957" cy="132" r="5" fill="#81ddc5" class="active" />
+  <text class="ui" x="957" y="174" font-size="23" fill="#f0f0ef" text-anchor="middle" font-weight="550">Reviewing the parser</text>
+  <text class="ui" x="957" y="203" font-size="15" fill="#b1b3b9" text-anchor="middle" font-weight="400">Working in the background</text>
+  <rect x="785" y="247" width="371" height="61" rx="13" fill="#212830" stroke="#394451" />
+  <text class="ui" x="799" y="269" font-size="12" fill="#b1b3b9" text-anchor="start" font-weight="400">This computer</text>
+  <text class="ui" x="799" y="292" font-size="15" fill="#f0f0ef" text-anchor="start" font-weight="400">GPT-6.2 Astra Medium</text>
+  <text class="ui" x="1140" y="292" font-size="14" fill="#edb583" text-anchor="end" font-weight="400">Full access</text>
+  <path d="M474 148H726" fill="none" stroke="#83e5c8" stroke-width="2" class="flow" />
+  <path d="M716 142l7 6-7 6" fill="none" stroke="#83e5c8" stroke-width="2" />
+  <rect x="497" y="128" width="206" height="40" rx="20" fill="#15372f" stroke="#377b67" />
+  <text class="mono" x="600" y="154" font-size="17" text-anchor="middle" fill="#83e5c8">codex queue →</text>
+  <path d="M474 209H726" fill="none" stroke="#93bcff" stroke-width="2" class="flow return" />
+  <path d="M484 203l-7 6 7 6" fill="none" stroke="#93bcff" stroke-width="2" />
+  <rect x="497" y="189" width="206" height="40" rx="20" fill="#1b2e49" stroke="#3c5e88" />
+  <text class="mono" x="600" y="215" font-size="17" text-anchor="middle" fill="#93bcff">← kqueue · 1.17 ms</text>
+  <rect x="425" y="335" width="350" height="31" rx="15.5" fill="#161b22" stroke="#30363d" />
+  <text class="ui" x="600" y="357" font-size="16" text-anchor="middle" fill="#bdc4ca">0 screenshots · 0 focus steals · 0 idle tokens</text>
+</svg>

@@ -1,6 +1,6 @@
-![Antigravity sends a prompt over codex queue and wakes on the reply through kqueue](assets/hero-bridge.svg)
-
-# neon-astra
+<div align="center">
+<h1>neon-astra</h1>
+<p>Silent 85 KB Swift bridge from Gemini 4 Neon, Claude Code, or Cursor to GPT-6.2 Astra in Codex Desktop.</p>
 
 <p align="center">
   <img alt="macOS arm64 + x86_64" src="https://img.shields.io/badge/macOS-arm64%20%2B%20x86__64-31383c?style=flat-square&amp;labelColor=202426">
@@ -9,62 +9,58 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-31383c?style=flat-square&amp;labelColor=202426"></a>
 </p>
 
-**Give your coding agent a second opinion without switching windows.** Gemini 4 Neon in Antigravity can send a prompt directly to GPT-6.2 Astra in an existing Codex Desktop chat, keep working, and pick up the reply alongside a Git diff. Claude Code, Cursor, or any agent with a macOS shell can be the sender.
+<p><a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#mcp">MCP</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#faq">FAQ</a></p>
 
-One Swift executable calls `codex queue` and watches for the reply with `kqueue`. The bridge takes zero screenshots, spends zero vision tokens on screen captures, leaves the clipboard alone, and never activates either window.
+<img src="./assets/hero-bridge.svg" width="100%" alt="Antigravity sends a prompt through codex queue. Codex Desktop returns the reply through a kqueue wakeup.">
+</div>
 
-## 1. Install on macOS
+<table>
+<tr>
+<td width="33%" valign="top"><strong>Zero desktop impact</strong><br><code>codex queue</code> and shared files mean zero screenshots, focus steals, or clipboard touches.</td>
+<td width="34%" valign="top"><strong>1.17 ms <code>kqueue</code> wakeup</strong><br>Measured 428× faster than one-second polling, with 0 idle LLM tokens and 0.0% idle CPU.</td>
+<td width="33%" valign="top"><strong>85 KB native Swift</strong><br>Prebuilt arm64 and x86_64 binaries include stdio MCP, worktree fanout, and Git checkpoints.</td>
+</tr>
+</table>
 
-Open a signed-in Codex Desktop chat. Run `codex queue --help` to check that your local CLI supports the queue command.
+## Install
+
+Open a signed-in Codex Desktop chat and confirm that your CLI supports `codex queue --help`.
 
 ```sh
 git clone https://github.com/JamesWeatherhead/neon-astra && cd neon-astra && ./install.sh
 ```
 
-The installer puts the prebuilt binary for your Mac in `~/.local/bin`. If the binary is unavailable, it falls back to `swiftc -O`. Use `./install.sh --from-source` to compile locally. If that directory is outside your shell's search path, run `export PATH="$HOME/.local/bin:$PATH"`.
+The installer places the binary in `~/.local/bin`. Add that directory to your shell’s `PATH` if needed. To compile locally, run `./install.sh --from-source`.
 
-![Terminal showing the install command and selected lines of status output](assets/install-terminal.svg)
+<p align="center"><img src="./assets/install-terminal.svg" width="92%" alt="Terminal installing the prebuilt arm64 binary and reporting the active chat."></p>
 
-## 2. Pick a chat and send a turn
+## Usage
+
+Check the destination, then send a prompt from the shared checkout. Pin a specific chat with `--thread <id>` or `ASTRA_THREAD`.
 
 ```sh
 astra-bridge status
 astra-bridge send -d "$PWD" 'Review the parser. Which input would you test first?'
 ```
 
-By default, the bridge selects the last valid entry in the local Codex session index. Check the ID in `status` or pin a chat with `--thread <id>` or `ASTRA_THREAD`. The receiving chat supplies the model and permissions. Both agents need access to the shared directory.
-
-The blocking call prints the reply, elapsed time, and workspace summary. Use `-f prompt.txt` for a longer handoff or pipe a prompt through stdin.
-
-## 3. Keep working while Codex replies
+A blocking send prints the reply and workspace changes. To continue working, dispatch with `--no-wait` and pass the printed `REPLY_FILE` path to `wait`. One wait can collect several replies.
 
 ```sh
-astra-bridge send --no-wait -d "$PWD" 'Review the documentation examples against the CLI.'
-astra-bridge diff -d "$PWD" -m 10
+receipt=$(astra-bridge send --no-wait -d "$PWD" 'Check the README examples against the CLI.')
+reply_file=$(printf '%s\n' "$receipt" | sed -n 's/^REPLY_FILE=//p')
+astra-bridge wait "$reply_file" -d "$PWD" -t 420
 ```
 
-`--no-wait` prints the thread ID and a unique reply path under `~/.astra-bridge/turns/`. The receiving agent writes a temporary file ending with the line `<!--DONE-->` and renames it into place. Both blocking commands sleep in `kqueue` between filesystem events. A timeout (default 300 seconds, exit code 2) ends the local wait. The receiver can still finish.
-
-![Finder and Terminal showing a shared checkout, the completed reply, and a Git diff stat](assets/workflow-handoff.svg)
-
-With `-d`, a blocking send includes `git status --short`, unstaged `git diff --stat`, and up to 40 recently modified file paths. The report can include concurrent edits. Give parallel writers separate worktrees and separate chats.
-
-## Zero-Token Reactive Wakeup
+<p align="center"><img src="./assets/workflow-handoff.svg" width="96%" alt="Finder and Terminal showing the shared checkout, atomic reply file, and Git diff."></p>
 
 > [!TIP]
-> Run blocking `send` or `wait` as a background task. Let process exit wake the orchestrator automatically. Never poll in a loop: a host with completion notifications spends zero LLM tokens while the waiting agent sleeps.
+> **Zero-Token Reactive Wakeup.** Run blocking `send` or `wait` as a background task in a host with completion notifications. Never poll in a loop. Process exit wakes the orchestrator, and the waiting agent spends zero LLM tokens while asleep.
 
-For parallel turns, dispatch each with `send --no-wait`, keep its printed `REPLY_FILE`, and run one background task with all the paths:
+<a name="mcp"></a>
 
-```sh
-astra-bridge wait "$review_reply" "$docs_reply" -d "$PWD" -t 420
-```
+## MCP & Agent Setup
 
-Each completed reply prints once, including replies already on disk. Exit 0 means all replies arrived. Exit 2 lists the outstanding paths so you can resume waiting without resending. Optional `--stream` writes a heartbeat to stderr every ten seconds.
-
-## Drop into any agent
-
-After setup, paste these five lines into `AGENTS.md`, `CLAUDE.md`, a Cursor rule, or Antigravity’s project instructions.
+Paste these five lines into `AGENTS.md`, `CLAUDE.md`, a Cursor rule, or Antigravity’s project instructions.
 
 ```text
 When asked to delegate to Astra, use astra-bridge from the shared checkout.
@@ -93,9 +89,23 @@ If your desktop client cannot find the command, set `command` to the absolute pa
 
 </details>
 
-## What changed across four prototypes?
+## Benchmarks
 
-Recorded on the development Mac. Queue latency measures submission. Total time includes the model's turn. Wakeup measures detection once the reply is ready.
+<p align="center"><img src="./assets/benchmark-chart.svg" width="96%" alt="Log-scale comparison of wakeup, stall detection, archive extraction, and four-worker fanout."></p>
+
+Measurements on the development Mac. Run `./scripts/bench.sh 20` to repeat the benchmark.
+
+| Dimension | Measured result | Comparison |
+| --- | --- | --- |
+| Wakeup | 1.17 ms median · 0.89 ms min · 2.49 ms p95 | 428× faster than the 500 ms average wait for a 1 s poll |
+| Composability | 9.32 ms for three MCP calls from cold start | 2.8× faster than the minimal Python JSON-RPC server |
+| Reliability | 360 ms to detect a stall · zero false timeouts during active edits | 834× faster than a 300 s blind timeout |
+| Throughput | 414 ms for four worktree jobs · 6.70 ms to join replies | 3.87× throughput over the 1.60 s sequential run |
+| Safety | 35.5 ms checkpoint · 400.3 ms rollback | SHA-256 matched for tracked files, including uncommitted edits |
+
+The 85 KB release archive took 15 ms to extract. Local compilation took 4.46 s.
+
+<details><summary>Prototype evolution (v0 → v3)</summary>
 
 | Prototype | Send or queue | End to end | Reply detection | Desktop impact |
 | --- | ---: | ---: | --- | --- |
@@ -106,44 +116,12 @@ Recorded on the development Mac. Queue latency measures submission. Total time i
 
 The 5.13 s measurement was a single silent turn asking Astra to reply `OK`.
 
-## Five-dimension empirical benchmark (`./scripts/bench.sh 20`)
+</details>
 
-![Benchmark timings on a shared log scale for wakeup detection, stall detection, archive extraction, and four-worker fanout](assets/benchmark-chart.svg)
+## FAQ
 
-| Dimension | Capability | Measured Result | Baseline Comparison |
-| --- | --- | --- | --- |
-| **Wakeup** | `kqueue` event watcher | **0.89 ms min · 1.17 ms median · 2.49 ms p95** | **428× faster** than 1 s poll · 0 idle LLM tokens · 0.0% idle CPU |
-| **Composability** | `--json` + native `astra-bridge mcp` (stdio JSON-RPC 2.0) | **9.32 ms** 3-call MCP cold boot (4 tools) | **2.8× faster** than minimal Python JSON-RPC · 0 parse errors |
-| **Reliability** | Activity-aware `--idle-timeout` | **360 ms** stall fail (exit `3`) · **0 false timeouts** on active edits | **834× faster** than 300 s blind timeout |
-| **Throughput** | `astra-bridge fanout --worktree` | **414 ms** for 4 concurrent workers (**6.70 ms** barrier join) | **3.87×** wall-clock throughput vs 1,600 ms sequential |
-| **Safety** | `--checkpoint` + `astra-bridge rollback` | **35.5 ms** snapshot · **400.3 ms** rollback | **100% SHA256 byte-exact** recovery of tracked + uncommitted edits |
-| **Distribution** | Prebuilt release tarball (`85 KB`) in `install.sh` | **15.0 ms** extract | **298× faster** than 4,463 ms `swiftc -O` compile · no Xcode CLT needed |
+- **Why use the desktop chat instead of the API?** The receiving chat supplies the model, context, and permissions, including access to models in the Desktop catalog.
+- **When would I use this over `codex exec`?** Use the bridge to continue an existing Desktop conversation and collect its reply from another agent. `codex exec` suits standalone headless jobs.
+- **Why skip computer use?** Typing into a window can steal focus, and reading screenshots costs vision tokens. The native Swift bridge queues the prompt and watches the reply file through `kqueue`.
 
-Quick reference for the new subcommands:
-
-```sh
-astra-bridge mcp                                              # Native stdio MCP server (4 tools)
-astra-bridge send --checkpoint --idle-timeout 60 -d "$PWD" …  # Safe snapshot + stall detection
-astra-bridge rollback <turn_id> -d "$PWD"                     # Instant byte-exact restore
-astra-bridge fanout --worktree -d "$PWD" --task "…" --task "…" # Parallel isolated worktrees
-```
-
-## Why not API, codex exec, or computer use?
-
-- **Why not the API?** The target is a model selected from the Codex Desktop catalog. The bridge uses that signed-in chat even when the same model is unavailable to the caller through the API.
-- **Why not `codex exec`?** Use it for headless jobs. Here the destination is an open Desktop conversation with its existing context and settings. One native Swift executable queues the turn and watches for the reply with `kqueue`, with no third-party libraries.
-- **Why not computer use?** Screenshot-driven automation spends vision tokens reading the screen, and bringing a chat forward to type can steal focus. The queue and reply file let the foreground app keep keyboard input.
-
-## Dogfooding: this repo built itself
-
-Gemini 4 Neon ran this from the parent of the shared checkout:
-
-```sh
-astra-bridge send --stream -t 420 -d neon-astra -f prompt.txt
-```
-
-> Queued silently in 532ms -> total=203.36s, 9 files created, compiled, verified, and pushed while the user browsed HN undisturbed.
-
-*Built, illustrated, and published autonomously by Gemini 4 Neon delegating in the background to GPT-6.2 Astra via this very bridge.*
-
-[MIT License](LICENSE)
+<p align="center"><em>Built, illustrated, and published by Gemini 4 Neon delegating to GPT-6.2 Astra through this bridge.</em><br><a href="LICENSE">MIT License</a></p>
