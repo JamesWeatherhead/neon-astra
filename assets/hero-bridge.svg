@@ -7,7 +7,7 @@
       .mono { font-family: 'SF Mono', ui-monospace, Menlo, monospace; }
 
       /* The base scene is the completed receipt, including in static renderers. */
-      .idle, .working, .comet, .sleep, .typing, .ripple, .flash, .halo { opacity: 0; }
+      .idle, .working, .comet, .sleep, .typing, .ripple, .flash, .halo, .highlight { opacity: 0; }
       .send-button, .ripple { transform-box: fill-box; transform-origin: center; }
       .lane { stroke-dasharray: 4 6; stroke-linecap: round; }
       @media (prefers-reduced-motion: no-preference) {
@@ -28,8 +28,10 @@
         .receipt { --beat: wake; }
         .edge { --beat: arrival; }
         .accent { --beat: received; }
-        .outbound { --beat: outbound; }
-        .inbound { --beat: inbound; }
+        .outbound .highlight { --beat: beam; }
+        .inbound .highlight { --beat: snap; }
+        .letters { animation: type-line 10s steps(26,end) infinite; }
+        .head { animation: advance 10s steps(26,end) infinite; }
         .outbound .comet { --beat: send-comet; }
         .inbound .comet { --beat: return-comet; }
         .outbound .halo { --beat: beam; }
@@ -78,22 +80,28 @@
       }
       @keyframes arrival { 0%,28%,35%,100% { opacity: 0; } 30% { opacity: 1; } }
       @keyframes received { 0%,74%,83%,100% { opacity: 0; } 75% { opacity: 1; } }
-      @keyframes outbound { 0%,60%,100% { opacity: 1; } 62%,95% { opacity: .32; } }
-      @keyframes inbound { 0%,60%,100% { opacity: .32; } 62%,95% { opacity: 1; } }
-      @keyframes beam { 0%,16%,31%,100% { opacity: 0; } 19%,28% { opacity: .95; } }
+      @keyframes type-line {
+        0%,30%,100% { clip-path: inset(0 100% 0 0) fill-box; }
+        57%,99% { clip-path: inset(0 0% 0 0) fill-box; }
+      }
+      @keyframes advance {
+        0%,30%,100% { transform: translateX(0); }
+        57%,99% { transform: translateX(196px); }
+      }
+      @keyframes beam { 0%,16%,31%,100% { opacity: 0; } 19%,28% { opacity: 1; } }
       @keyframes snap { 0%,62%,75%,100% { opacity: 0; } 64%,72% { opacity: 1; } }
       @keyframes dash-out { 0%,16% { stroke-dashoffset: 0; } 30%,100% { stroke-dashoffset: -80; } }
       @keyframes dash-in { 0%,62% { stroke-dashoffset: 0; } 74%,100% { stroke-dashoffset: 80; } }
       @keyframes send-comet {
         0%,16% { opacity: 0; transform: translateX(0); }
         18%,28% { opacity: 1; }
-        23% { transform: translateX(209px); }
+        23% { transform: translateX(239px); }
         30%,100% { opacity: 0; transform: translateX(252px); }
       }
       @keyframes return-comet {
         0%,62% { opacity: 0; transform: translateX(0); }
         64%,72% { opacity: 1; }
-        68% { transform: translateX(-220px); }
+        68% { transform: translateX(-239px); }
         74%,100% { opacity: 0; transform: translateX(-252px); }
       }
       @media (prefers-reduced-motion: reduce) { .cue { animation: none; } }
@@ -106,6 +114,7 @@
       <stop offset=".5" stop-color="#a6ffe3"/>
       <stop offset="1" stop-color="#81ddc5" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="receipt-sheen" href="#shine" gradientUnits="userSpaceOnUse" x1="148" x2="448"/>
     <linearGradient id="emerald-tail"><stop stop-color="#39d8a4" stop-opacity="0"/><stop offset="1" stop-color="#a7f3d0"/></linearGradient>
     <linearGradient id="blue-tail"><stop stop-color="#93c5fd"/><stop offset="1" stop-color="#498ff7" stop-opacity="0"/></linearGradient>
     <clipPath id="corridor"><rect x="474" y="126" width="252" height="105"/></clipPath>
@@ -145,8 +154,10 @@
   </g>
   <g class="receipt cue">
     <rect x="138" y="184" width="322" height="54" rx="10" fill="#15151a" stroke="#2b4039"/>
-    <g class="flash accent cue" stroke="#a7f3d0" stroke-linecap="round">
-      <path d="M139 195v32" stroke-width="4" filter="url(#glow)"/><path d="M139 195v32" stroke-width="2"/>
+    <path d="M139.5 194v34" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/>
+    <g class="flash accent cue" stroke="url(#receipt-sheen)">
+      <path d="M148 184.5h300" stroke-width="4" filter="url(#glow)"/>
+      <path d="M148 184.5h300" stroke-width="1.5"/>
     </g>
     <text class="ui" x="150" y="204" font-size="13" fill="#81ddc5">Woke via kqueue · 0.83 ms</text>
     <text class="mono" x="150" y="225" font-size="15" fill="#ececea">src/parser.swift | 6 <tspan fill="#83e5c8">++++</tspan><tspan fill="#ff958b">--</tspan></text>
@@ -154,7 +165,13 @@
   <g transform="translate(138 246)">
     <rect width="322" height="67" rx="15" fill="#111015" stroke="#232328"/>
     <rect x="3" y="3" width="316" height="61" rx="13" fill="#15151a" stroke="#232328"/>
-    <text class="ui typing cue" x="15" y="23" font-size="13" fill="#bcbdc4">keep coding uninterrupted...<tspan class="caret" dx="1" fill="#93bcff">|</tspan></text>
+    <g class="typing cue" transform="translate(15 23)">
+      <g class="letters">
+        <rect y="-14" width="196" height="18" fill="none"/>
+        <text class="mono" font-size="12" textLength="196" lengthAdjust="spacingAndGlyphs" fill="#bcbdc4">keep coding uninterrupted...</text>
+      </g>
+      <g class="head"><path class="caret" d="M1 -11v14" stroke="#b6daff" stroke-width="1.4"/></g>
+    </g>
     <path d="M12 46h9m-4.5-4.5v9" stroke="#b7b7c1" stroke-width="1.4"/>
     <text class="ui" x="161.5" y="50" text-anchor="end" font-size="12" fill="#f2f2f5">Gemini 4 Neon <tspan fill="#9898a3">Medium</tspan></text>
     <g stroke="#b7b7c1" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
@@ -210,14 +227,12 @@
   <g class="flash edge cue" stroke="#a7f3d0" stroke-linecap="round">
     <path d="M727 125v44" stroke-width="5" filter="url(#glow)"/><path d="M727 125v44" stroke-width="2"/>
   </g>
-  <g class="outbound cue">
-    <g stroke="#83e5c8">
-      <path class="lane cue" d="M474 147h252" stroke-width="2"/>
-      <path d="m720 143 5 4-5 4" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-      <rect class="halo cue" x="497" y="128" width="206" height="38" rx="19" fill="none" stroke-width="5" filter="url(#glow)"/>
-      <rect x="497" y="128" width="206" height="38" rx="19" fill="#15372f" stroke-opacity=".55"/>
-      <rect class="halo cue" x="497" y="128" width="206" height="38" rx="19" fill="none" stroke-width="1.5"/>
-    </g>
+  <g class="flash accent cue" stroke="#93c5fd" stroke-linecap="round">
+    <path d="M473 189v38" stroke-width="5" filter="url(#glow)"/><path d="M473 189v38" stroke-width="2"/>
+  </g>
+  <g class="outbound">
+    <path class="lane cue" d="M474 147h252" stroke="#83e5c8" stroke-width="2"/>
+    <path d="m720 143 5 4-5 4" fill="none" stroke="#83e5c8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <g clip-path="url(#corridor)">
       <g class="comet cue">
         <path d="M422 147 L474 143v8Z" fill="url(#emerald-tail)" filter="url(#glow)"/>
@@ -226,16 +241,17 @@
         <circle cx="474" cy="147" r="4" fill="#a7f3d0"/>
       </g>
     </g>
-    <text class="mono" x="600" y="153" font-size="17" text-anchor="middle" fill="#83e5c8" stroke="#15372f" stroke-width="2.5" paint-order="stroke fill">codex queue →</text>
-  </g>
-  <g class="inbound cue">
-    <g stroke="#93bcff">
-      <path class="lane cue" d="M474 208h252" stroke-width="2"/>
-      <path d="m480 204-5 4 5 4" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-      <rect class="halo cue" x="497" y="189" width="206" height="38" rx="19" fill="none" stroke-width="5" filter="url(#glow)"/>
-      <rect x="497" y="189" width="206" height="38" rx="19" fill="#1b2e49" stroke-opacity=".55"/>
-      <rect class="halo cue" x="497" y="189" width="206" height="38" rx="19" fill="none" stroke-width="1.5"/>
+    <rect class="halo cue" x="497" y="128" width="206" height="38" rx="19" fill="none" stroke="#83e5c8" stroke-width="5" filter="url(#glow)"/>
+    <rect x="497" y="128" width="206" height="38" rx="19" fill="#16181a" stroke="#2a2c2f"/>
+    <text class="mono" x="600" y="153" font-size="17" text-anchor="middle" fill="#7d8590">codex queue →</text>
+    <g class="highlight cue">
+      <rect x="497" y="128" width="206" height="38" rx="19" fill="#15372f" stroke="#83e5c8" stroke-width="1.5"/>
+      <text class="mono" x="600" y="153" font-size="17" text-anchor="middle" fill="#83e5c8">codex queue →</text>
     </g>
+  </g>
+  <g class="inbound">
+    <path class="lane cue" d="M474 208h252" stroke="#93bcff" stroke-width="2"/>
+    <path d="m480 204-5 4 5 4" fill="none" stroke="#93bcff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <g clip-path="url(#corridor)">
       <g class="comet cue">
         <path d="M778 208 L726 204v8Z" fill="url(#blue-tail)" filter="url(#glow)"/>
@@ -244,7 +260,13 @@
         <circle cx="726" cy="208" r="4" fill="#93c5fd"/>
       </g>
     </g>
-    <text class="mono" x="600" y="214" font-size="17" text-anchor="middle" fill="#93bcff" stroke="#1b2e49" stroke-width="2.5" paint-order="stroke fill">← watch · 0.83 ms</text>
+    <rect class="halo cue" x="497" y="189" width="206" height="38" rx="19" fill="none" stroke="#93bcff" stroke-width="5" filter="url(#glow)"/>
+    <rect x="497" y="189" width="206" height="38" rx="19" fill="#16181a" stroke="#2a2c2f"/>
+    <text class="mono" x="600" y="214" font-size="17" text-anchor="middle" fill="#7d8590">← watch · 0.83 ms</text>
+    <g class="highlight cue">
+      <rect x="497" y="189" width="206" height="38" rx="19" fill="#1b2e49" stroke="#93bcff" stroke-width="1.5"/>
+      <text class="mono" x="600" y="214" font-size="17" text-anchor="middle" fill="#93bcff">← watch · 0.83 ms</text>
+    </g>
   </g>
   <rect x="425" y="335" width="350" height="31" rx="15.5" filter="url(#pill-shadow)" fill="#161b22" stroke="#30363d" />
   <text class="ui" x="600" y="357" font-size="16" text-anchor="middle" fill="#bdc4ca">0 screenshots · 0 focus steals · 0 idle tokens</text>
