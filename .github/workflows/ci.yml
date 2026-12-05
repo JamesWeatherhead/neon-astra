@@ -1,0 +1,36 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Check installer syntax
+        run: sh -n install.sh
+
+      - name: Validate SVGs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          for asset in sorted(Path("assets").glob("*.svg")):
+              ElementTree.parse(asset)
+              print(asset)
+          PY
+
+      - name: Compile Swift with warnings as errors
+        run: swiftc -O -warnings-as-errors src/astra_bridge.swift -o "$RUNNER_TEMP/astra-bridge"
+
+      - name: Run five benchmark trials
+        run: ASTRA_BRIDGE_BIN="$RUNNER_TEMP/astra-bridge" ./scripts/bench.sh 5

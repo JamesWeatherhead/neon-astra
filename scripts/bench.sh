@@ -21,6 +21,12 @@ bin_path, trials_s, work_dir, repo_root = sys.argv[1:5]
 trials = int(trials_s)
 os.environ["ASTRA_BRIDGE_HOME"] = os.path.join(work_dir, "state")
 
+# Both MCP status and the queue benchmarks need a discoverable Codex CLI.
+stub = Path(work_dir) / "codex"
+stub.write_text("#!/bin/sh\nexit 0\n")
+stub.chmod(0o755)
+os.environ["PATH"] = work_dir + os.pathsep + os.environ["PATH"]
+
 print(f"=== neon-astra 5-Dimension Empirical Benchmark ({bin_path}) ===\n")
 
 # ---------------------------------------------------------------------------
@@ -214,15 +220,11 @@ with open(target_file, "w") as f:
 orig_sha = hashlib.sha256(open(target_file, "rb").read()).hexdigest()
 
 # Exercise the public checkpoint entry point without queuing a real model turn.
-stub = Path(work_dir) / "codex"
-stub.write_text("#!/bin/sh\nexit 0\n")
-stub.chmod(0o755)
-env = dict(os.environ, PATH=work_dir + os.pathsep + os.environ["PATH"])
 t_cp0 = time.perf_counter_ns()
 receipt = json.loads(subprocess.check_output(
     [bin_path, "send", "--no-wait", "--checkpoint", "--thread", "bench", "-d", git_repo,
      "-o", os.path.join(work_dir, "checkpoint.md"), "--json", "benchmark"],
-    env=env, stderr=subprocess.PIPE, timeout=10))
+    stderr=subprocess.PIPE, timeout=10))
 cp_ms = (time.perf_counter_ns() - t_cp0) / 1e6
 assert receipt["ok"] and receipt["checkpoint"]
 
@@ -261,7 +263,7 @@ print("[Rollback safety]  ignored untracked file and nested file/directory colli
 # Two real selector processes use separate reply paths but the same job registry.
 # No Desktop turns are sent. Compare first completion and the all-replies barrier
 # on the same pair of synthetic publications; observe process exit in each arm.
-orch_env = dict(env, ASTRA_BRIDGE_HOME=os.path.join(work_dir, "multi_state"))
+orch_env = dict(os.environ, ASTRA_BRIDGE_HOME=os.path.join(work_dir, "multi_state"))
 
 def orch(*args):
     return json.loads(subprocess.check_output([bin_path, *args, "--json"], env=orch_env,

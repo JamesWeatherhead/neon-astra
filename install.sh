@@ -45,9 +45,14 @@ if [ "$FROM_SOURCE" -eq 0 ] && command -v curl >/dev/null 2>&1; then
 fi
 
 if [ -z "$installed_mode" ]; then
-    command -v swiftc >/dev/null || { echo 'Install Xcode Command Line Tools with xcode-select --install.' >&2; exit 1; }
+    case "${0##*/}" in
+        sh|bash|zsh|dash|-sh|-bash|-zsh|-dash)
+            echo 'Prebuilt unavailable or source requested. Run ./install.sh --from-source from a neon-astra checkout.' >&2
+            exit 1 ;;
+    esac
     src=$(dirname "$0")/src/astra_bridge.swift
     [ -f "$src" ] || { echo 'Run install.sh from a checkout of neon-astra.' >&2; exit 1; }
+    command -v swiftc >/dev/null || { echo 'Install Xcode Command Line Tools with xcode-select --install.' >&2; exit 1; }
     swiftc -O "$src" -o "$tmp/astra-bridge"
     chmod 755 "$tmp/astra-bridge"
     mv -f "$tmp/astra-bridge" "$dest/astra-bridge"
