@@ -60,6 +60,8 @@ astra-bridge wait "$reply_file" -d "$PWD" -t 420
 
 ### Multi-Chat Event Loop
 
+<img src="./assets/multichat-loop.svg" width="100%" alt="Gemini 4 Neon receives the swift-core reply through watch --jsonl in 1.24 ms while readme-ui keeps running and bench-qa remains idle.">
+
 > **Human-bounded concurrency.** You set the worker limit by clicking **New chat** in Codex Desktop for each worker you want, then registering it with `astra-bridge chats add`.
 > The orchestrator can queue work silently across that pool without taking screen focus. The bridge cannot spawn extra Desktop threads that would consume more of your quota.
 
@@ -73,6 +75,14 @@ astra-bridge send --no-wait --chat "$(printf '%s' "$finished" | jq -er .alias)" 
 ```
 
 The example uses `jq` to route the follow-up to the chat that finished. An agent can read the same JSON directly. `chats list` shows roles and live status. `jobs` shows pending and ready receipts. Use `wait --any "$a" "$b"` to select from explicit files. Ordinary `wait` observes files. `next` and `wait --any` consume the selected tracked receipt. Concurrent selectors claim distinct jobs.
+
+With a build that lists `chats rename` in its help, register a worker with model and effort defaults, rename its alias, then queue a task:
+
+```sh
+astra-bridge chats add docs "$README_THREAD_ID" --model gpt-6.2-astra --effort medium
+astra-bridge chats rename docs readme-ui
+astra-bridge send --no-wait --chat readme-ui 'Review the README examples.'
+```
 
 MCP clients can register or list aliases through `astra_chats`, queue with `astra_send` (`chat` and `no_wait`), and consume a completion with `astra_next`. State lives in `~/.astra-bridge/{chats,jobs}.json`. Set `ASTRA_BRIDGE_HOME` for an isolated registry and reply directory.
 
